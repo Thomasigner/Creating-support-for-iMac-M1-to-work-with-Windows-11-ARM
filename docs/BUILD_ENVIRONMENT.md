@@ -1,6 +1,7 @@
 # BUILD_ENVIRONMENT
 
-Status: **Assessed, nothing installed yet** (2026-11-30). Installation awaits owner go-ahead.
+Status: **macOS-side toolchain installed and verified (2026-11-30, owner approved "Yes, install them").**
+Windows driver toolchain (VS + WDK) not set up. Nothing has been built yet.
 
 ## Host
 
@@ -46,18 +47,45 @@ Status: **Assessed, nothing installed yet** (2026-11-30). Installation awaits ow
 | paulsmir/apple_silicon_platforms_mu | `8b4dc4b4` | upstream/pm-asp_mu |
 | microsoft/mu_basecore (via Mu submodule) | `dcb182ec` | not yet fetched |
 
-## Install command set (pending approval)
+## Installed (2026-11-30)
+
+| Tool | Version verified | How |
+|---|---|---|
+| Homebrew `llvm@22` | **Homebrew clang version 22.1.8**, exact match to upstream `VALIDATED_DARWIN_CLANG` | `brew install llvm@22` (keg-only, not on default PATH) |
+| rustup / rustc | rustc 1.100.1 (2026-11-25), stable; targets `aarch64-apple-darwin`, `aarch64-unknown-none-softfloat` | `brew install rustup`; `rustup default stable`; `rustup target add aarch64-unknown-none-softfloat`. m1n1 @ `9cd80ac6` has no rust-toolchain pin, so stable is used |
+| Python | 3.12.16 | `brew install python@3.12` |
+| colima | 0.10.3: Virtualization.framework (vz), aarch64, virtiofs, **4 CPU / 4 GB RAM / 20 GB disk** | `brew install colima`; `colima start --cpu 4 --memory 4 --disk 20 --vm-type vz --mount-type virtiofs` |
+| docker CLI | 29.10.1; engine in colima = Ubuntu 24.04.4 aarch64 | `brew install docker`; test container `ubuntu:24.04` → `aarch64`, Ubuntu 24.04.5 |
+
+**Deviation from the proposal:** the colima disk is 20 GB, not the proposed 30 GB. Host free space was ~28 GB and the disk image
+grows as it fills.
+
+**Issue found and worked around:** `~/.docker/config.json` contains `"credsStore": "desktop"` left over from an
+earlier Docker Desktop install, so `docker pull` failed with `docker-credential-desktop: executable file not found`.
+The owner's global Docker config was **not modified**. Project builds use their own `DOCKER_CONFIG` (`.docker-config/`,
+git-ignored) and `DOCKER_HOST` pointing at the colima socket.
+
+Not installed on the host, by design: `llvm` 23 (wrong version), dtc/iasl/nasm/cmake/ninja (they live inside the Mu container),
+QEMU/UTM.
+
+## Using the environment
 
 ```bash
-brew install llvm@22 rustup python@3.12 colima docker
+source scripts/env.sh
 ```
 
-```bash
-"$(brew --prefix rustup)/bin/rustup" default stable && "$(brew --prefix rustup)/bin/rustup" target add aarch64-unknown-none-softfloat
-```
-
-```bash
-colima start --cpu 4 --memory 4 --disk 30
-```
+Prints the four tool identities and warns if clang is not exactly 22.1.8. It changes only the current shell (PATH, `DOCKER_CONFIG`,
+`DOCKER_HOST`) and never edits `~/.zshrc` or `~/.docker`. colima must be running (`colima start`). Stop it with `colima stop`
+when not building, to give the 4 GB back to macOS.
 
 Memory note: 8 GB host RAM. A 4 GB colima VM is the practical maximum while macOS stays usable.
+
+## Removal (fully reversible)
+
+```bash
+colima delete
+```
+
+```bash
+brew uninstall llvm@22 rustup python@3.12 colima docker
+```

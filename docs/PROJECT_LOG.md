@@ -116,3 +116,12 @@ Five parallel research agents launched:
   Upstream script uses `brew --prefix llvm` (unversioned), so a documented patch will be needed.
 - Also needed: rustup (`aarch64-unknown-none-softfloat`), Python 3.10–3.12 (host has 3.15a2), Docker runtime for the
   Mu container (proposed: colima, a build-tool VM only). See docs/BUILD_ENVIRONMENT.md.
+
+### Phase 5: build environment installed
+- Owner approved ("Yes, install them"). `brew install llvm@22 rustup python@3.12 colima docker`: all succeeded.
+- Verified: Homebrew clang 22.1.8 (exact upstream pin), rustc 1.100.1 + `aarch64-unknown-none-softfloat`,
+  Python 3.12.16, colima 0.10.3 (vz, 4 CPU / 4 GB / 20 GB), docker 29.10.1, test container aarch64 Ubuntu 24.04.
+- Deviation: colima disk 20 GB instead of proposed 30 GB (host free space ~28 GB).
+- Issue: stale `credsStore: desktop` in ~/.docker/config.json broke `docker pull`. Worked around with a project-local
+  DOCKER_CONFIG + DOCKER_HOST (scripts/env.sh). The owner's global Docker config was left untouched.
+- Added scripts/env.sh (tested in bash and zsh).

@@ -5,7 +5,7 @@
 deployment method.
 
 > **Status: research / pre-build.** Nothing here is installable yet. No J457 (iMac) support exists in any public
-> project as of 2026-11-30. See docs/FEASIBILITY_REPORT.md once published.
+> project as of 2026-11-30. See [docs/FEASIBILITY_REPORT.md](docs/FEASIBILITY_REPORT.md), [docs/EXISTING_PROJECT_AUDIT.md](docs/EXISTING_PROJECT_AUDIT.md) and [docs/COMPONENT_REUSE_PLAN.md](docs/COMPONENT_REUSE_PLAN.md).
 
 ## Foundations (upstream work this project builds on)
 
@@ -13,8 +13,8 @@ deployment method.
 |---|---|---|
 | [paulsmir/windows-on-m1](https://github.com/paulsmir/windows-on-m1) | m1n1 hypervisor + vGICv3 + Project Mu + Windows drivers (MacBook Air J313) | [research/AUDIT_windows-on-m1.md](research/AUDIT_windows-on-m1.md) |
 | [NT-for-ASi](https://github.com/NT-for-ASi) | Project Mu platforms, m1n1_windows, NT driver experiments (J274/J313/J293) | [research/AUDIT_NT-for-ASi.md](research/AUDIT_NT-for-ASi.md) |
-| [ZonatedCord/WatariBoot](https://github.com/ZonatedCord/WatariBoot) | EL2 / UEFI / GIC-compatibility approach | research/AUDIT_WatariBoot.md (in progress) |
-| [Asahi Linux](https://github.com/AsahiLinux) | m1n1, device trees, hardware documentation | research/HARDWARE_MAP_J457.md (in progress) |
+| [ZonatedCord/WatariBoot](https://github.com/ZonatedCord/WatariBoot) | EL2 / UEFI / GIC-compatibility approach | [research/AUDIT_WatariBoot.md](research/AUDIT_WatariBoot.md) |
+| [Asahi Linux](https://github.com/AsahiLinux) | m1n1, device trees, hardware documentation | [research/HARDWARE_MAP_J457.md](research/HARDWARE_MAP_J457.md) |
 
 All upstream code keeps its own licence and attribution. This repository holds **our documentation, patches and
 iMac-specific code only**. Upstream clones are not committed (`upstream/` is git-ignored); exact commit pins are

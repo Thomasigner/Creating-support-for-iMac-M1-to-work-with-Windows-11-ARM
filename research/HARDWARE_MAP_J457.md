@@ -82,7 +82,7 @@ Columns: Linux driver and path · rough Linux size · firmware · reuse of iBoot
 | 22 | **Mics** `audio-aop-pdm2` via **AOP** | `drivers/soc/apple/aop.rs`, `sound/soc/apple/aop_audio.rs` | 1023 (audio) | AOP fw is OS-paired and running | yes (iBoot boots AOP) | ACX capture endpoint over AOP/EPIC. Needs beamforming DSP | 4 |
 | 23 | **ISP camera** `isp,t8103` + IMX364 | `drivers/media/platform/apple/isp/` | ~4k | ISP RTKit fw (OS-paired, reserved by m1n1). Sensor setfiles `apple/isp_8720_01XX.dat`-style from `appleh13camerad` | no | **AVStream / camera MF** driver (KS minidriver) | 5 |
 | 24 | **WDT** `wdt,t8101` | `drivers/watchdog/apple_wdt.c` | small | none | **must be fed or disabled**: m1n1 is entered with the WDT armed | ACPI **WDAT** table (simple registers) [I]. Also usable for reboot | 1 |
-| 25 | **UART** s5l (serial0/2) | `drivers/tty/serial/samsung_tty.c` | - | none | yes | SerCx2 driver. KD over this UART needs a custom KD extension [I] | 2 |
+| 25 | **UART** s5l (serial0/2) | `drivers/tty/serial/samsung_tty.c` (not in sparse checkout) | - | none | yes | SerCx2 driver. KD over this UART needs a custom KD extension [I] | 2 |
 | 26 | **SEP**, **NFC**, **AVD**, **ANE** | `sep.rs`, -, `media/platform/apple/avd`, out-of-tree | - | OS-paired | - | not needed for bring-up | skip |
 
 LoC counts are `wc -l` on the pinned tree.
@@ -144,7 +144,7 @@ LoC counts are `wc -l` on the pinned tree.
 ### 4.2 DART IOMMU (x23)
 - **[V]** `apple,t8103-dart` = DART_T8020 layout: TCR, TTBR at 0x200 (4 TTBRs per stream), 16 streams, OAS 36 (`apple-dart.c:1604-1630`). Page size and bypass support are read at runtime from `DART_PARAMS1/2` (`apple-dart.c:1494-1498`).
 - **[V]** If the DART page size is larger than the kernel's PAGE_SIZE (16 KB vs a 4 KB kernel), Linux forces an **identity (bypass) domain** (`apple-dart.c:1290-1300`) and refuses paging domains (`apple-dart.c:785-786`). **Windows always uses 4 KB pages**, so we are in the same situation as a 4 KB Linux kernel.
-- **[V]** Display DARTs are **locked** by iBoot. The `display-subsystem` node comment reads "disp_dart0 must be 1st since it is locked". m1n1 calls `dart_lock_adt("/arm-io/dart-disp0")` and carves out the existing mappings (`t8103.dtsi:~690`; `m1n1/src/kboot.c dt_set_display`).
+- **[V]** Display DARTs are **locked** by iBoot. The `display-subsystem` node comment reads "disp_dart0 must be 1st since it is locked". m1n1 calls `dart_lock_adt("/arm-io/dart-disp0")` and carves out the existing mappings (`t8103.dtsi:686-692`; `m1n1/src/kboot.c:2176`).
 - **[I]** Bypass support per DART (PCIe, USB, DCP, ISP, ...) must be **measured on our unit** by reading `DART_PARAMS2` bit `BYPASS_SUPPORT` for each of the 23 instances. The m1n1 proxy can do this.
   - Any device whose DART cannot bypass needs a Windows driver that manages its own 16 KB-granular page tables. That is fine inside a custom function driver, since we own the DMA API. It is not fine for inbox drivers (USBXHCI, pci.sys children) unless bypass works or the UEFI layer pre-builds identity mappings.
   - Windows' DMA remapping (IORT/SMMU) model does not apply. Do not expose DART as an IOMMU in IORT.
@@ -220,7 +220,7 @@ LoC counts are `wc -l` on the pinned tree.
 
 ### 4.7 Ethernet (BCM57762)
 - **[V]** J457 DT declares `ethernet0` on **port02**, bus 2, with `local-mac-address` filled by the loader (`t8103-j457.dts:73-85`). Asahi lists 1 Gbps Ethernet on iMac as mainline 5.17. Linux uses `tg3` (PCI ID `TG3PCI_DEVICE_TIGON3_57762`, tg3.c:338). No firmware is loaded for 57762 (only 57766 loads `tigon/tg357766.bin`).
-- **[V]** The iFixit chip ID of a 4-port unit shows a Broadcom BCM57762 on the logic board (step 3).
+- **[V]** The iFixit chip ID shows a Broadcom BCM57762 on the logic board (step 3). The guide does not name the variant. **[I]** The 8-core SoC and the ASM3142 on the interconnect board suggest it was a 4-port J456.
 - **[M]** The ADT has `lan0` "bcm5701 placeholder" on apcie port 2. That is consistent with the DT.
 - **[I]** On the 2-port model, Gigabit Ethernet in the power adapter was a configure-to-order option. Check whether the controller actually enumerates on our unit by looking for a `14e4:1682`-class device on bus 2 under Linux or the m1n1 proxy, or `system_profiler SPEthernetDataType` in macOS.
 - **Windows [I]:** NDIS 6.x miniport. Broadcom's NetXtreme (b57nd60a) driver is x86/x64 only, and no ARM64 build was found. Porting `tg3` logic to NDIS is a moderate, well-understood job. A USB-C Ethernet dongle (inbox `UsbNcm`/vendor ARM64 drivers) is the pragmatic fallback once USB works.

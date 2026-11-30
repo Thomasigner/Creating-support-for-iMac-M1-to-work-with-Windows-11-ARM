@@ -69,3 +69,17 @@ Five parallel research agents launched:
 - USB stick: owner approved discarding its contents. **Erase deferred** until the boot-chain research
   fixes the partition layout and filesystem. The exact `diskutil` command and device identifier will be shown
   to the owner immediately before running.
+- Asahi hardware map (research/HARDWARE_MAP_J457.md, research/J457_vs_J313_DIFFERENCES.md): SoC files identical to
+  J313; board differences = no SPI input/battery, 4× SSM3515 speakers with **no V/I sense (disabled even in Linux)**,
+  IMX364 camera, SMC fan. iBoot framebuffer is 30-bpp. DART uses 16 KB pages.
+- WatariBoot + discovery (research/AUDIT_WatariBoot.md, research/ECOSYSTEM_DISCOVERY.md): WatariBoot = from-scratch
+  MIT EL2 layer, J293 reached Setup page (desktop only in QEMU). NWOAS (J274) has the only BCM4378 Windows Wi-Fi code
+  but **no licence**. Two iMac Mu scaffolds exist, neither built nor booted.
+- Licences verified locally: m1n1_windows forks + WatariBoot + windows-on-m1 = MIT; upstream Asahi m1n1 = GPL-2.0
+  for post-relicense code; Mu = BSD-2-Clause-Patent; NWOAS = none.
+
+### Phase 2/3 deliverables written
+- docs/EXISTING_PROJECT_AUDIT.md, docs/COMPONENT_REUSE_PLAN.md, docs/FEASIBILITY_REPORT.md.
+- Base stack chosen: paulsmir lineage at tag `j313-8core-native-input-v1` (m1n1 `9cd80ac6`, Mu `8b4dc4b4`,
+  MU_BASECORE `dcb182ec`), with a J457 Mu package templated on NT-for-ASi `MacMini2020Pkg`.
+- Phase verdict: NOT READY — BOOT OR DRIVER INFRASTRUCTURE INCOMPLETE (feasible in principle; J457 work required).

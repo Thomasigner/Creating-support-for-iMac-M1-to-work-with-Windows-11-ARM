@@ -1,6 +1,6 @@
 # USB_PREPARATION_REPORT
 
-Status: **Layout prepared (2026-11-30). Contents not yet staged** (ISO and build outputs pending).
+Status: **Layout prepared and Windows install media staged + verified (2026-11-30).** Boot-infrastructure builds pending.
 
 ## Device
 
@@ -49,12 +49,21 @@ Pre-check immediately before: `diskutil info disk4` → Media Name "Type-C", Pro
 
 Created on `BCSTAGING`: `APPLE-SILICON-WINDOWS/{01-WINDOWS-ARM64 … 08-BUILD-OUTPUT}` (empty).
 
+## Staged contents (2026-11-30)
+
+| Item | Location | Verification |
+|---|---|---|
+| Official ISO `Windows11_Client_arm64_en-us_26300_9457.iso` (8 528 523 264 B) + `SHA256SUMS.microsoft` | BCSTAGING/APPLE-SILICON-WINDOWS/01-WINDOWS-ARM64 | SHA-256 **matches** Microsoft's published hash (see WINDOWS_IMAGE_REPORT.md) |
+| Full ISO tree except `install.wim` (962 files) | WININSTALL (FAT32) | Every file SHA-256-compared against the mounted ISO: **962/962 identical** |
+| `sources/install.swm` (3 981 883 451 B) + `sources/install2.swm` (3 604 356 140 B) | WININSTALL | `wimlib-imagex split … 3800`; `wimlib-imagex verify` **OK** on both parts; header: part 1 of 2, 3 images (Home, Home SL, Pro), ARM64, build 26300. Both parts < 4 GiB FAT32 limit. No unsplit install.wim on FAT32 |
+| Key-file checksums | BCSTAGING/APPLE-SILICON-WINDOWS/05-INSTALLATION/WININSTALL_KEY_FILES.sha256 | install.swm `090aae40…e990`, install2.swm `f961bc46…3ecf`, bootaa64.efi `fae47d78…54e1`, boot.wim `dcf58a3d…b534` |
+
+WININSTALL usage after staging: 7.9 GiB used, 6.9 GiB free.
+
 ## Pending
 
 | Item | Destination | Status |
 |---|---|---|
-| Official Windows 11 ARM64 ISO (26H2) + SHA-256 | BCSTAGING/…/01-WINDOWS-ARM64 | Not downloaded |
-| Extracted install tree with split `install.wim` | WININSTALL | Not done |
 | m1n1 / Mu builds for J457 | BCSTAGING/…/02, 08 | Not built |
 | Recovery instructions | BCSTAGING/…/06-RECOVERY | Not written |
 | Post-copy checksum verification of every file | all | Not done |

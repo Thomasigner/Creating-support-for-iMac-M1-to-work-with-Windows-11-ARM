@@ -96,3 +96,23 @@ Five parallel research agents launched:
 - The earlier "process change" was not actually followed. Corrective rule, now enforced: **a git commit is only ever
   sent in a later message, after every Write/Edit it depends on has returned success**, never in the same batch.
 - Fixed in the following commit (report added, this log entry appended).
+
+### Phase 4: Windows 11 ARM64 image acquired
+- Owner approved ("Yes, download it"). Built-in browser on microsoft.com/en-us/software-download/windows11arm64 →
+  "Windows 11 (multi-edition ISO for Arm64)" → English (United States) → signed CDN link (24 h).
+- Downloaded `Windows11_Client_arm64_en-us_26300_9457.iso` (8 528 523 264 B, 555 s) straight to USB BCSTAGING.
+  SHA-256 matches Microsoft's published "English 64-bit" hash `8992F2D2…6623E9C`.
+- Inspected read-only: AArch64 bootaa64.efi; boot.wim = WinPE + Setup arm64 26100.9457; install.wim 7.61 GB =
+  Home / Home SL / Pro, ARM64, 26300.9457. See docs/WINDOWS_IMAGE_REPORT.md.
+
+### Phase 8 (continued): install media staged on WININSTALL (FAT32)
+- rsync of ISO tree minus install.wim; `wimlib-imagex split install.wim install.swm 3800` → 2 parts (3.98 GB, 3.60 GB).
+- Verification: 962/962 non-WIM files SHA-256-identical to the ISO; `wimlib verify` OK for both parts.
+- Minor: one cosmetic `wimlib-imagex info --ref` call used an unsupported flag and printed usage. It was re-run correctly
+  (`--header`: part 1/2, 3 images). No effect on the media.
+
+### Phase 5: build environment assessed (nothing installed)
+- Pinned tag requires Homebrew clang **exactly 22.1.8**. Homebrew default `llvm` is 23.1.6, but `llvm@22` = 22.1.8 exists.
+  Upstream script uses `brew --prefix llvm` (unversioned), so a documented patch will be needed.
+- Also needed: rustup (`aarch64-unknown-none-softfloat`), Python 3.10–3.12 (host has 3.15a2), Docker runtime for the
+  Mu container (proposed: colima, a build-tool VM only). See docs/BUILD_ENVIRONMENT.md.

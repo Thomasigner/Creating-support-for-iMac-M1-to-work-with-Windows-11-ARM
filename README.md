@@ -32,6 +32,7 @@ staging/    Mirror of the planned USB staging layout (large binaries are git-ign
 
 ## Safety rules (summary)
 
+- USB stick layout: see [docs/USB_PREPARATION_REPORT.md](docs/USB_PREPARATION_REPORT.md).
 - macOS must keep working. No changes to the internal SSD, LocalPolicy, SIP, FileVault, recoveryOS or NVRAM are made
   by this project's tooling. Partitioning is a later, owner-run step.
 - Nothing is called "working" without evidence from **this** iMac. QEMU or other-Mac results are labelled as such.

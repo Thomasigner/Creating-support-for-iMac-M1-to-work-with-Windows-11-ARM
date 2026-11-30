@@ -75,6 +75,15 @@ Local build work is limited to about 28 GB of free space too.
 | Host controllers | 2× `usb-drd,t8103` (Synopsys DWC3, macOS driver AppleT8103USBXHCI), 2× `atc-phy,t8103` (Apple Type-C PHY), 2× `usbc,cd3217` (TI USB-PD controller), 2× `acio` (Thunderbolt NHI) |
 | Currently attached | Realtek USB 3.1/2.1 hub (0BDA:0411/5411) → 2.4 GHz wireless dongle (1D57:FA60), Logitech G435 headset (046D:0ACB), Evision RGB keyboard (320F:505B); Samsung USB stick (090C:1000, 5 Gb/s) |
 
+**Measured port → controller mapping (2026-11-30, via `ioreg` parent chain):**
+
+| Controller | MMIO (ioreg unit) | Device plugged in at measurement | Note |
+|---|---|---|---|
+| `usb-drd0` | `@82280000` | Realtek hub with keyboard, 2.4 GHz dongle, G435 headset (USB bus Location 0x00…) | |
+| `usb-drd1` | `@2280000` (with `atc-phy1`, `dart-usb1`) | MacBook Pro debug host (USB bus Location 0x01…) | Upstream hypervisor passes **drd1** to Windows → hub must move to this port for assisted boots |
+
+Which *physical* receptacle (left/right from the rear) corresponds to drd0/drd1 is still to be recorded by the owner.
+
 The keyboard and mouse are **USB HID through a hub on a USB-C port**, so Windows needs USB host support on
 the DWC3 / ATC PHY / CD3217 path before input works. The keyboard is also needed for Windows Boot Manager and Setup.
 

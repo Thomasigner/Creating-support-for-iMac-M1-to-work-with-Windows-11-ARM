@@ -131,3 +131,12 @@ Five parallel research agents launched:
 - iMac has 2 USB-C ports only, so the owner needs a port free to connect the MacBook Air. Checked the stick was idle (no open
   files, ISO image not attached) and ran `diskutil eject disk4`: ejected cleanly. All staged media had already been verified.
 - Port budget for the first assisted boot recorded in FEASIBILITY_REPORT (keyboard + dongle + stick share one port via hub).
+
+### Correction + measurement: debug host is a MacBook Pro
+- Owner corrected "MacBook Air" → **MacBook Pro**. The earlier log entry said MacBook Air. That entry stands as history and this
+  one supersedes it.
+- Owner plugged it into the iMac. Detected as Apple 05AC:1902 "MacBook Pro", USB NCM (Mac-to-Mac networking) at 480 Mb/s
+  on the iMac's `usb-drd1` (with atc-phy1, dart-usb1). Thunderbolt showed no device, so the cable is USB 2 data, not TB.
+  This is fine for the m1n1 proxy and also usable for DFU recovery.
+- Port map measured: hub/keyboard on `usb-drd0`, MacBook Pro on `usb-drd1`. Upstream gives drd1 to Windows, so for
+  assisted boots the two cables must be swapped. Recorded in MACHINE_PROFILE §6 and FEASIBILITY_REPORT.

@@ -65,6 +65,11 @@ Power on → SecureROM → iBoot (internal SSD; reads LocalPolicy)
    *assisted mode*: a second computer runs the m1n1 proxy over a USB-C cable and captures logs. Without one,
    a failed boot on J457 shows a black screen with no diagnostics. (Standalone boot exists for J313 [D], but a first J457
    boot cannot realistically be debugged blind.)
+   **Owner update 2026-11-30: a MacBook Air is available as the second machine** (exact model not yet recorded).
+   **Port budget:** the iMac has only 2 USB-C ports. Upstream passes one controller to Windows and keeps the other for the
+   debug cable, so during an assisted boot the keyboard, mouse dongle and USB install stick must all share **one** port
+   through a hub. Which physical port is which controller must be mapped before the first boot test. A USB stick is not
+   needed for build work, only at the boot-test stage.
 
 **Engineering (this project):**
 4. J457 Mu platform package. 5. Hypervisor J457 identity/golden contract. 6. 30-bpp 4480×2520 display path.

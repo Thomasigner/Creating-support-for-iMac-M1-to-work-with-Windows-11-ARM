@@ -125,3 +125,9 @@ Five parallel research agents launched:
 - Issue: stale `credsStore: desktop` in ~/.docker/config.json broke `docker pull`. Worked around with a project-local
   DOCKER_CONFIG + DOCKER_HOST (scripts/env.sh). The owner's global Docker config was left untouched.
 - Added scripts/env.sh (tested in bash and zsh).
+
+### Owner update: second machine + USB stick ejected
+- Owner has a **MacBook Air** to use as the second (debug host) machine. Model/chip not yet recorded.
+- iMac has 2 USB-C ports only, so the owner needs a port free to connect the MacBook Air. Checked the stick was idle (no open
+  files, ISO image not attached) and ran `diskutil eject disk4`: ejected cleanly. All staged media had already been verified.
+- Port budget for the first assisted boot recorded in FEASIBILITY_REPORT (keyboard + dongle + stick share one port via hub).

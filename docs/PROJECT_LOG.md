@@ -83,3 +83,16 @@ Five parallel research agents launched:
 - Base stack chosen: paulsmir lineage at tag `j313-8core-native-input-v1` (m1n1 `9cd80ac6`, Mu `8b4dc4b4`,
   MU_BASECORE `dcb182ec`), with a J457 Mu package templated on NT-for-ASi `MacMini2020Pkg`.
 - Phase verdict: NOT READY — BOOT OR DRIVER INFRASTRUCTURE INCOMPLETE (feasible in principle; J457 work required).
+
+### Phase 8 (partial): USB stick prepared
+- Owner approved the erase ("Yes, erase it"). Re-verified `disk4` = external 64.2 GB Samsung "Type-C" immediately before.
+- Ran `diskutil partitionDisk disk4 GPT FAT32 WININSTALL 16G ExFAT BCSTAGING R`. Result: EFI 209.7 MB, WININSTALL
+  16.0 GB FAT32, BCSTAGING 48.0 GB exFAT, all verified with `diskutil info`. Staging tree created on BCSTAGING.
+- See docs/USB_PREPARATION_REPORT.md. Contents (ISO, builds) not yet staged.
+
+### Mistake (repeat): commit a2ee048 referenced a missing file
+- Same failure class as b2daf00: the report's Write was blocked by the pre-write hook while a parallel Bash
+  call edited README and committed. a2ee048 linked docs/USB_PREPARATION_REPORT.md without the file.
+- The earlier "process change" was not actually followed. Corrective rule, now enforced: **a git commit is only ever
+  sent in a later message, after every Write/Edit it depends on has returned success**, never in the same batch.
+- Fixed in the following commit (report added, this log entry appended).

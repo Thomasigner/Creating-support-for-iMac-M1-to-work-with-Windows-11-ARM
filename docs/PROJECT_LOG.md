@@ -57,6 +57,14 @@ Five parallel research agents launched:
   - Checked: "Mu issue #23" (AIC_MASK_BIT bug) is a pre-existing upstream issue by another user (2026-10-12).
     **No issue, PR or comment was posted from the owner's account.** Subagents are research-only and never post publicly.
 
+### Mistake: first push (commit b2daf00)
+- The README write was blocked by a pre-write hook while the commit/push ran in the same batch, so b2daf00
+  **deleted** the original one-line README instead of replacing it. It also included `research/HARDWARE_MAP_J457.md`
+  while the Asahi agent was still writing it, before that file had been privacy-scanned.
+- Fix: README restored and expanded (keeps the original title line); HARDWARE_MAP scanned afterwards and found
+  clean (no serials/UUIDs/names). It is marked as in-progress until the agent finishes.
+- Process change: commits are no longer batched with file writes; every file is privacy-scanned right before `git add`.
+
 ### Decisions
 - USB stick: owner approved discarding its contents. **Erase deferred** until the boot-chain research
   fixes the partition layout and filesystem. The exact `diskutil` command and device identifier will be shown

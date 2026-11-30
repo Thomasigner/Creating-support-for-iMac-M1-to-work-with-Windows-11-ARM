@@ -1,0 +1,63 @@
+# PROJECT_LOG
+
+Chronological record of actions, findings, corrections and decisions. Newest entries at the bottom.
+
+## 2026-11-30 — Session 1
+
+### Phase 1: hardware identification (read-only)
+- Ran `system_profiler` (Hardware, Software, Displays, USB, USBHost, Thunderbolt, Audio, AirPort, Bluetooth,
+  Ethernet, Camera, NVMe, Storage), `uname -a`, `sw_vers`, `sysctl hw.*`, `ioreg -p IODeviceTree`,
+  `diskutil list`, `diskutil info /`, `networksetup -listallhardwareports`, `csrutil status`, `fdesetup status`.
+- **Result:** iMac21,2 / J457AP / Apple M1 T8103 rev B1 / 7-core GPU / 8 GB / 256 GB. See MACHINE_PROFILE.md.
+- `bputil -d` not run (requires root). Boot policy is recorded as *unverified, presumed Full Security*.
+
+### Corrections to the brief (recorded, not silently absorbed)
+1. "2023 model": **wrong**. The machine is the 2021 M1 iMac (iMac21,2). No 2023 M1 iMac exists; the 2023 iMac is M3.
+2. "Samsung 32 GB": the attached Samsung stick reports **64.2 GB**. It held an Android phone's exFAT
+   volume (`android`, ~3.3 GB of photos/videos). Owner stated the data is not needed.
+3. Ethernet: macOS exposes `en0` "Ethernet", but it is backed only by `AppleBCM5701Placeholder` on PCIe
+   port 2 with no matched driver. Most likely no Ethernet hardware is fitted. Owner to confirm.
+4. On the first `diskutil list` pass the USB stick did not appear; it appeared on a later pass
+   (enumeration/mount timing). Always re-run `diskutil list` immediately before any disk operation.
+
+### Environment
+- Project created at `bootcamp-imac/` (git repo, branch `main`).
+- `gh` 2.55.0 is installed, but the keyring token for the active account is **invalid (HTTP 401)**. Owner must
+  run `gh auth login` and name the target repository before anything can be pushed.
+- DevFleet MCP server (`/ecc:devfleet`) is **not connected** in this session. The developer team is
+  run as built-in Claude Code subagents instead (same isolation intent, no worktree auto-merge).
+- Internal free space: ~28 GB. This constrains ISO download plus EDK2/Mu build trees.
+
+### Phase 2: ecosystem audit started
+Five parallel research agents launched:
+1. paulsmir/windows-on-m1 source audit → research/AUDIT_windows-on-m1.md
+2. NT-for-ASi organisation audit → research/AUDIT_NT-for-ASi.md
+3. WatariBoot audit + ecosystem discovery → research/AUDIT_WatariBoot.md, research/ECOSYSTEM_DISCOVERY.md
+4. Asahi-based J457 hardware map → research/HARDWARE_MAP_J457.md, research/J457_vs_J313_DIFFERENCES.md
+5. Boot chain / USB boot / official Win11 ARM64 ISO → research/BOOT_CHAIN_AND_USB.md, research/WINDOWS_ISO_SOURCING.md
+
+### Owner answers (2026-11-30)
+- Partitions: deferred to a later stage ("I'll do it later, just worry about the other stuff for now").
+  An earlier log line wrongly recorded this as "removed from scope entirely". Corrected the same day.
+- GitHub: owner re-ran `gh auth login`; now authenticated. Target repo:
+  `Thomasigner/Creating-support-for-iMac-M1-to-work-with-Windows-11-ARM` (PUBLIC; contained only an initial README).
+- Ethernet: none fitted, Wi-Fi only. MACHINE_PROFILE updated.
+
+### Agent results received
+- Boot chain/USB/ISO (research/BOOT_CHAIN_AND_USB.md, research/WINDOWS_ISO_SOURCING.md): no direct USB boot on
+  Apple Silicon. An internal APFS stub (m1n1 stage 1) + internal ESP are mandatory. USB can carry only the Windows
+  installer payload. Official ISO: microsoft.com/software-download/windows11arm64, 26H2 (build 26300).
+- windows-on-m1 (research/AUDIT_windows-on-m1.md): m1n1-hypervisor + vGICv3 + Project Mu. J313-only. `main`
+  unbuildable (unreachable MU_BASECORE pin, issue #4). Buildable checkpoint: tag `j313-8core-native-input-v1`.
+
+- NT-for-ASi (research/AUDIT_NT-for-ASi.md): no iMac/J457 platform anywhere (PR #17 "iMacFamilyPkg" closed, a stub).
+  M1 covered for J274/J313/J293. Windows runs as a hypervisor guest driven from a second machine (`run_guest.py`),
+  booting from USB 2.0 media; internal ANS is a stub. HAL-extension and ANS driver branches are untested skeletons.
+  Maintainer rejects generative-AI contributions (PR #6), so our work will stay a local fork/patch series.
+  - Checked: "Mu issue #23" (AIC_MASK_BIT bug) is a pre-existing upstream issue by another user (2026-10-12).
+    **No issue, PR or comment was posted from the owner's account.** Subagents are research-only and never post publicly.
+
+### Decisions
+- USB stick: owner approved discarding its contents. **Erase deferred** until the boot-chain research
+  fixes the partition layout and filesystem. The exact `diskutil` command and device identifier will be shown
+  to the owner immediately before running.

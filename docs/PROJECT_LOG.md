@@ -264,3 +264,5 @@ Five parallel research agents launched:
   P10 physical port identification, P11 Startup Options rehearsal, P13 private baseline incl. `sudo bputil -d`.
 - The installer (Stage 1) is not run by this project: it resizes the internal SSD and requires the owner's
   password and physical 1TR steps.
+- **Owner decision (2026-12-01): "Skip the backup".** P1 waived; risk explained (a failed APFS resize or a DFU *restore*
+  could lose data, and there is no copy). Recorded in BOOT_TEST_PROCEDURE P1. Stage 1 proceeds as an owner-run step.

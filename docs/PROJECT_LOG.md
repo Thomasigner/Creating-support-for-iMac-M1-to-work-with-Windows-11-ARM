@@ -286,3 +286,6 @@ Five parallel research agents launched:
   USB keyboard driver needs HID boot protocol. Mu's UsbKbDxe also relies on boot protocol [I], so this keyboard may not
   work in our UEFI either. Recommend a plain boot-protocol USB keyboard for firmware stages. Windows' full HID stack should handle
   it later. Phase A capture does not need the iMac's keyboard (driven from the MacBook Pro).
+- Owner set the startup disk back to Macintosh HD. Verified read-only: `bless --getBoot` → the `Macintosh HD` volume in
+  the macOS container. **Stage 1 (STOP S5) complete**, except P13/S5's `sudo bputil -d` comparison, which only the owner can run
+  (expected: Macintosh HD still Full Security).

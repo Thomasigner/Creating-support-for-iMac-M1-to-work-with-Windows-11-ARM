@@ -140,3 +140,18 @@ Five parallel research agents launched:
   This is fine for the m1n1 proxy and also usable for DFU recovery.
 - Port map measured: hub/keyboard on `usb-drd0`, MacBook Pro on `usb-drd1`. Upstream gives drd1 to Windows, so for
   assisted boots the two cables must be swapped. Recorded in MACHINE_PROFILE §6 and FEASIBILITY_REPORT.
+- Owner: the MacBook Pro is a **2020 M1** (13-inch, board J293). Recorded in FEASIBILITY_REPORT as a possible
+  known-supported reference target (no action planned).
+
+### Phase 6 / milestone M0: upstream J313 baseline built
+- Owner approved ("Yes, build it"). Fresh recursive clone of paulsmir/windows-on-m1 at tag `j313-8core-native-input-v1`
+  into `~/BootCampBuild` (path without spaces). All submodules resolved, including MU_BASECORE `dcb182ec` (3.9 GB tree).
+- Toolchain fixes: `brew install dtc lld@22` (lld is not bundled with llvm@22); `TOOLCHAIN`/`LLDDIR` exported;
+  patch 0001 (build-script compiler-identity check honours `M1N1_LLVM_FORMULA`), committed locally as `1599c225`.
+- Attempt 1 failed in a **host unit test** compile: Apple clang 21 `-Wunterminated-string-initialization` on upstream's
+  intentional 8-byte magic. Firmware objects were fine. Fix: `scripts/host-cc` wrapper. The first version had the flag in the
+  wrong position (overridden by the caller's later `-Wextra`), so it was corrected and verified before rerunning.
+- Attempt 2 succeeded (4 min): 44/44 host tests ok; SHA256SUMS 5/5; upstream manifest verifier passed; provenance
+  clang 22.1.8, sources clean. See docs/BUILD_REPORT.md. Artifacts are J313-only and not for installation on the iMac.
+- Disk: free space fell to 8.4 GB (colima data disk 9.5 GB). Pruned Docker build cache + fstrim → 2.1 GB, 16 GB free.
+  Owner then freed more space (18 GB free). Rule adopted: check free space before each build and stop below ~10 GB.

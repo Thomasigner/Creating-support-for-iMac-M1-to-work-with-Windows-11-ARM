@@ -66,7 +66,10 @@ Power on → SecureROM → iBoot (internal SSD; reads LocalPolicy)
    a failed boot on J457 shows a black screen with no diagnostics. (Standalone boot exists for J313 [D], but a first J457
    boot cannot realistically be debugged blind.)
    **Owner update 2026-11-30: a MacBook Pro is available as the second machine** (first reported as a MacBook Air,
-   corrected by the owner; chip/year not yet recorded). It enumerates on the iMac as Apple 05AC:1902 "MacBook Pro" with
+   corrected by the owner): **13-inch MacBook Pro M1, 2020 = board J293 (MacBookPro17,1)**, per the owner.
+   J293 is the board WatariBoot reached Windows Setup on, and NT-for-ASi has a `J293` Mu package, so it could also serve as
+   a *known-supported reference target* to separate "our build is broken" from "J457 differs". Installing anything on it
+   would be a separate owner decision. Nothing is planned for it now. It enumerates on the iMac as Apple 05AC:1902 "MacBook Pro" with
    USB NCM networking at 480 Mb/s (USB 2 link, not Thunderbolt), so the cable carries data. **Verified working.**
    **Port budget:** the iMac has only 2 USB-C ports. Upstream passes one controller to Windows and keeps the other for the
    debug cable, so during an assisted boot the keyboard, mouse dongle and USB install stick must all share **one** port

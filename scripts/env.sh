@@ -8,6 +8,14 @@ _bc_root="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/.." && pwd)"
 
 # Homebrew clang exactly 22.1.8 (upstream VALIDATED_DARWIN_CLANG).
 export PATH="$(brew --prefix llvm@22)/bin:$(brew --prefix rustup)/bin:$(brew --prefix python@3.12)/libexec/bin:$PATH"
+# m1n1 Makefile honours TOOLCHAIN/LLDDIR from the environment (`?=`), so no source patch is needed.
+# Homebrew splits lld out of llvm, so the matching lld@22 (22.1.8) is selected explicitly.
+export TOOLCHAIN="$(brew --prefix llvm@22)/bin/"
+export LLDDIR="$(brew --prefix lld@22)/bin/"
+# Read by patches/windows-on-m1/0001 (build-standalone.sh compiler-identity check).
+export M1N1_LLVM_FORMULA=llvm@22
+# Host unit tests only (m1n1 Makefile sets its own CC with :=, so firmware objects are unaffected).
+export CC="$_bc_root/scripts/host-cc"
 
 # Docker via colima, using a project-local config so a stale Docker Desktop
 # credsStore in ~/.docker/config.json is not consulted.
@@ -21,6 +29,7 @@ if [ "$_bc_clang" != "Homebrew clang version 22.1.8" ]; then
     echo "WARNING: expected 'Homebrew clang version 22.1.8', got '$_bc_clang'" >&2
 fi
 echo "clang:  $_bc_clang"
+echo "lld:    $("${LLDDIR}ld.lld" --version 2>/dev/null | head -1)"
 echo "rustc:  $(rustc --version 2>/dev/null || echo missing)"
 echo "python: $(python3 --version 2>&1)"
 echo "docker: $(docker info --format '{{.OperatingSystem}} {{.Architecture}}' 2>/dev/null || echo 'not reachable (run: colima start)')"

@@ -53,6 +53,8 @@ Windows driver toolchain (VS + WDK) not set up. Nothing has been built yet.
 |---|---|---|
 | Homebrew `llvm@22` | **Homebrew clang version 22.1.8**, exact match to upstream `VALIDATED_DARWIN_CLANG` | `brew install llvm@22` (keg-only, not on default PATH) |
 | rustup / rustc | rustc 1.100.1 (2026-11-25), stable; targets `aarch64-apple-darwin`, `aarch64-unknown-none-softfloat` | `brew install rustup`; `rustup default stable`; `rustup target add aarch64-unknown-none-softfloat`. m1n1 @ `9cd80ac6` has no rust-toolchain pin, so stable is used |
+| Homebrew `lld@22` | Homebrew LLD 22.1.8 | `brew install lld@22`. Added during M0: Homebrew splits lld out of llvm, and the m1n1 Makefile otherwise falls back to unversioned `lld` |
+| dtc | Homebrew dtc (device-tree compiler) | `brew install dtc`. Listed as a prerequisite in upstream BUILD.md |
 | Python | 3.12.16 | `brew install python@3.12` |
 | colima | 0.10.3: Virtualization.framework (vz), aarch64, virtiofs, **4 CPU / 4 GB RAM / 20 GB disk** | `brew install colima`; `colima start --cpu 4 --memory 4 --disk 20 --vm-type vz --mount-type virtiofs` |
 | docker CLI | 29.10.1; engine in colima = Ubuntu 24.04.4 aarch64 | `brew install docker`; test container `ubuntu:24.04` → `aarch64`, Ubuntu 24.04.5 |
@@ -87,5 +89,5 @@ colima delete
 ```
 
 ```bash
-brew uninstall llvm@22 rustup python@3.12 colima docker
+brew uninstall llvm@22 lld@22 dtc rustup python@3.12 colima docker
 ```

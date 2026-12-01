@@ -1,0 +1,19 @@
+{
+  "compiler": "Homebrew clang version 22.1.8",
+  "format_version": 1,
+  "image": {
+    "sha256": "4d798e5709bd5abb65f8cbcaecfff3b51011951daab5154f7439345a2bd4fdf7",
+    "size": 2702908
+  },
+  "source_commit": "9cd80ac652ac404e92ae279deeaec8c629d7d184",
+  "stage0": {
+    "role": "bootstrap",
+    "sha256": "338ca93a19669c3097ee5bb7281c9490bf58c6f660e2964fd29fcbf09e16b238",
+    "size": 1441792
+  },
+  "stage1": {
+    "role": "hypervisor",
+    "sha256": "131db57bf4e3fd4f5077b437d3409f68e0aac30d918d53b5d9fc47f616482ca4",
+    "size": 1441792
+  }
+}

@@ -1,0 +1,10 @@
+#!/bin/sh
+# Host C compiler wrapper for m1n1_windows/tests/run_host_tests.sh (which uses CC=${CC:-cc}).
+#
+# Apple clang 21 (Xcode for macOS 27) enables -Wunterminated-string-initialization under
+# -Wextra. Upstream deliberately stores the 8-byte magic "ASIWINGU" in uint8_t[8] without a
+# NUL (src/hv_autonomous_manifest.c:18), and the host tests build with -Werror, so the test
+# build fails on newer Apple toolchains even though the firmware itself builds cleanly with
+# the pinned Homebrew clang 22.1.8. This disables only that one diagnostic, for host tests only.
+# The flag goes last: the caller's own -Wextra would otherwise re-enable it (last flag wins).
+exec cc "$@" -Wno-unterminated-string-initialization

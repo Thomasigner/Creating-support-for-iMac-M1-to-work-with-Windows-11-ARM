@@ -1,0 +1,26 @@
+From 1599c225cd7011000e1be1e08f6a3caa4dbd2a08 Mon Sep 17 00:00:00 2001
+From: Project Boot Camp <bootcamp@localhost>
+Date: Mon, 30 Nov 2026 18:57:48 -0500
+Subject: [PATCH] build-standalone: allow selecting the Homebrew LLVM formula
+ for the compiler identity check
+
+Homebrew's unversioned 'llvm' formula moved past 22.1.8, while the validated
+compiler is still Homebrew clang 22.1.8, now shipped as 'llvm@22'. Read the
+formula from M1N1_LLVM_FORMULA (default 'llvm', so default behaviour is unchanged).
+---
+ scripts/build-standalone.sh | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/scripts/build-standalone.sh b/scripts/build-standalone.sh
+index 1c3a01435..193edc6e6 100755
+--- a/scripts/build-standalone.sh
++++ b/scripts/build-standalone.sh
+@@ -227,7 +227,7 @@ fi
+ 
+ M1N1_SOURCE_COMMIT=$(git -C "$ROOT/m1n1_windows" rev-parse HEAD)
+ if [ "$(uname -s)" = Darwin ]; then
+-    M1N1_COMPILER=$("$(brew --prefix llvm)/bin/clang" --version | sed -n '1p')
++    M1N1_COMPILER=$("$(brew --prefix "${M1N1_LLVM_FORMULA:-llvm}")/bin/clang" --version | sed -n '1p')
+     if [ "$M1N1_COMPILER" != "$VALIDATED_DARWIN_CLANG" ]; then
+         if [ "$BUILD_TARGET" = RELEASE ] || [ "${ALLOW_UNVALIDATED_CLANG:-0}" != 1 ]; then
+             echo "m1n1 requires $VALIDATED_DARWIN_CLANG; found: $M1N1_COMPILER" >&2

@@ -155,3 +155,15 @@ Five parallel research agents launched:
   clang 22.1.8, sources clean. See docs/BUILD_REPORT.md. Artifacts are J313-only and not for installation on the iMac.
 - Disk: free space fell to 8.4 GB (colima data disk 9.5 GB). Pruned Docker build cache + fstrim → 2.1 GB, 16 GB free.
   Owner then freed more space (18 GB free). Rule adopted: check free space before each build and stop below ~10 GB.
+
+### J457 firmware/hypervisor design (research/J457_MU_PACKAGE_DESIGN.md, research/J457_HYPERVISOR_DELTA.md)
+- Design agent (read-only: ioreg/sysctl/system_profiler + source) found every MMIO base/IRQ the J313 stack hard-codes
+  identical on J457 (usb-drd1 0x502280000 IRQ 857, uart0 0x235200000 IRQ 605, 8 CPU MPIDRs). MADT/GTDT/PPTT reusable.
+- Spot-checked by lead: DSDT.asl:134 COM0 IRQ 1097 (T600x value; Asahi t8103.dtsi:881 = 605): a real bug for J457;
+  DSDT.asl:164 XHC IRQ 857 = drd1; hv/__init__.py:2006-2030 deletes the proxy's own USB controller from the guest ADT,
+  so the debug host must move to drd0 and the hub to drd1 (confirmed requirement).
+- Display concern revised: guest uses a 32-bpp virtual framebuffer scaled by DCP; iBoot's 30-bpp buffer is m1n1-console only.
+- Exact launch values (`ram_size`, `firmware_base`, `boot_args_base`) depend on the stub's iBoot and **can only be captured
+  from a real m1n1 boot on J457**. Standalone launch must refuse until captured.
+- **Correction:** EXISTING_PROJECT_AUDIT/COMPONENT_REUSE_PLAN listed the DCP `J313AP` gate and hard-coded ESP LBA/GUID
+  as J457 work. Both exist only on upstream `main`, not at our pinned tag. Docs corrected.

@@ -6,7 +6,8 @@
 |---|---|---|---|
 | **M0: upstream baseline** | paulsmir/windows-on-m1 tag `j313-8core-native-input-v1`, **MacBook Air M1 (J313)**, release profile (`--display physical --debug off`) | **Built successfully on this iMac**, 44/44 host tests pass, artifacts verified | 2026-11-30 |
 | **M1 / increment 1: J457 Mu platform package** | iMac21,2 Project Mu firmware only (`iMac2021TwoPortPkg` + `iMacFamilyPkg`) | **Compiles**; DSDT verified by disassembly; J313 artifacts byte-identical to M0 | 2026-11-30 |
-| M1 / increments 2–3: build-tooling platform switch, hypervisor J457 target | iMac21,2 | Not started | — |
+| **M1 / increment 2: build-tooling platform switch** | `build-standalone.sh --platform j313\|j457` | **Full J457 release pipeline builds** (`dist/j457/release`, manifest validated); J313 byte-identical to M0; 37/37 tooling tests | 2026-11-30 |
+| M1 / increment 3: hypervisor J457 target abstraction | m1n1 | Not started | — |
 
 > **The M0 artifacts are for J313 (MacBook Air), not this iMac.** They prove the toolchain and pins work. They must not be
 > installed on the iMac (their own launch preflight checks the J313 identity, RAM size and ADT digest, and would refuse anyway).
@@ -107,6 +108,49 @@ Design: [research/J457_MU_PACKAGE_DESIGN.md](../research/J457_MU_PACKAGE_DESIGN.
 - SMBIOS PCDs have no effect until `SmbiosInfoDxe` is patched to read them (planned).
 - Not packed into a `boot.bin`: the build script has no platform switch yet (increment 2).
 - The J457 FD is not committed (31 MB). It stays in the build tree.
+
+## M1 / increment 2: build-tooling platform switch
+
+| Item | Value |
+|---|---|
+| Root branch | `bootcamp/j457` (base `1599c225` = tag + patch 0001) → `d4f2e407` |
+| Patches | [patches/windows-on-m1/0002](../patches/windows-on-m1/) (tooling + Mu gitlink bump); [patches/apple_silicon_platforms_mu/0003](../patches/apple_silicon_platforms_mu/) (correction, below) |
+| Command | `scripts/build-standalone.sh --release --platform j457` (default `j313` unchanged) |
+
+**Changes:**
+
+| File | Change |
+|---|---|
+| `scripts/build-standalone.sh` | `--platform j313\|j457` selects Mu package, FD name, layout JSON, `dist/<platform>`, firmware artifact name (`J457_EFI.fd`) and the ACPI Apple-input check. Forwarded into the Mu container |
+| `tools/generate_guest_layout.py` | Per-platform outputs. m1n1's shared header stays rendered from the J313 layout while m1n1 is J313-targeted |
+| `tools/artifact_manifest.py` | `--platform`; `J457_GUEST_CONTRACT` (currently equal to J313's, provisional) |
+| `tools/verify_apple_input_acpi_aml.py` | `--expect-absent` mode (J457 has no SPI keyboard/trackpad) |
+| `config/j457-guest-layout.json` | Provisional verbatim copy of the J313 layout |
+| `tests/test_bootcamp_j457.py` | 7 new tests: j457 dry-run paths, default still j313, unknown platform rejected, generator both platforms, absence check |
+| `mu` gitlink | → `bootcamp/j457` (`b9aeb15e`). Required because the script runs `git submodule update`, which would otherwise reset Mu to `8b4dc4b4` and drop the iMac package |
+
+**Correction to increment 1** (Mu `b9aeb15e`, patch 0003): increment 1 prepended a "PROVISIONAL" comment to
+`J457GuestLayout.dsc.inc`. That file is generated and `generate_guest_layout.py --check` compares it byte for byte, so the
+comment would have failed the check. Removed; provisional status now lives in the generator's platform table and here.
+
+**Verification:**
+
+| Gate | Result |
+|---|---|
+| J313 dry-run, original vs patched script, 6 profiles × native/container | **12/12 byte-identical** |
+| Upstream + new tests (`unittest`) | **37/37 OK** (30 upstream + 7 new) |
+| Real J313 `--release` build | `SHA256SUMS` **byte-identical to M0** |
+| Real J457 `--release --platform j457` build | exit 0; `SHA256SUMS` 5/5 OK; `artifact_manifest.py verify` → "validated j457 release artifacts"; in-pipeline "validated absence of Apple input ACPI node"; 44/44 host tests; pack "Validated outer flags=0x1 … firmware=30965760 bytes" |
+| J457 provenance | platform `j457`, clang 22.1.8, root `d4f2e407`, mu `b9aeb15e`, m1n1 `9cd80ac6`, all clean |
+| `J457_EFI.fd` | identical to the increment-1 FD (`6cbb6bda…`): the comment removal changed no value |
+
+**Process mistake caught during the gate:** the first dry-run comparison loop ran in zsh, which does not word-split an
+unquoted `$v`. Two baseline profiles therefore captured usage text instead of a pipeline. Redone in bash against the
+original script for 6 profiles (no usage output); result 12/12 identical.
+
+**Not bootable, by design:** `m1n1-stage0.bin`, `m1n1-stage1.bin` and `m1n1.macho` in `dist/j457` are **byte-identical to
+J313's**. m1n1 is still J313-targeted (identity, golden launch contract), and the layout is a provisional J313 copy.
+Manifests: [build-output/m1-inc2-j457-provisional/](../build-output/m1-inc2-j457-provisional/).
 
 ## What M0 does and does not prove
 

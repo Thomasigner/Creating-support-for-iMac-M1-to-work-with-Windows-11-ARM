@@ -1,0 +1,530 @@
+From d4f2e40767a6957a50005756aecd3de01164b9bf Mon Sep 17 00:00:00 2001
+From: Project Boot Camp <bootcamp@localhost>
+Date: Mon, 30 Nov 2026 21:15:10 -0500
+Subject: [PATCH] build: add --platform j313|j457 (J457 iMac21,2, provisional)
+
+- build-standalone.sh: per-platform Mu package, FD name, layout JSON, dist dir,
+  firmware artifact name and Apple-input ACPI check; forwarded into the Mu
+  container. Default j313; J313 dry-run output is byte-identical (12/12 profiles).
+- generate_guest_layout.py: per-platform outputs; m1n1's shared header stays
+  rendered from the J313 layout while m1n1 is J313-targeted.
+- artifact_manifest.py: --platform; J457 contract equals J313 until captured.
+- verify_apple_input_acpi_aml.py: --expect-absent for boards without SPI input.
+- config/j457-guest-layout.json: provisional verbatim copy of the J313 layout.
+- mu -> bootcamp/j457 (iMac2021TwoPortPkg + iMacFamilyPkg, additive).
+- tests/test_bootcamp_j457.py: 7 tests for the j457 path.
+---
+ config/j457-guest-layout.json        | 25 ++++++++
+ mu                                   |  2 +-
+ scripts/build-standalone.sh          | 86 ++++++++++++++++++----------
+ tests/test_bootcamp_j457.py          | 75 ++++++++++++++++++++++++
+ tools/artifact_manifest.py           | 31 +++++++---
+ tools/generate_guest_layout.py       | 40 ++++++++++---
+ tools/verify_apple_input_acpi_aml.py | 19 +++++-
+ 7 files changed, 230 insertions(+), 48 deletions(-)
+ create mode 100644 config/j457-guest-layout.json
+ create mode 100644 tests/test_bootcamp_j457.py
+
+diff --git a/config/j457-guest-layout.json b/config/j457-guest-layout.json
+new file mode 100644
+index 000000000..3b897ee7e
+--- /dev/null
++++ b/config/j457-guest-layout.json
+@@ -0,0 +1,25 @@
++{
++  "layout_version": 1,
++  "phys_base": "0x850000000",
++  "ram_end": "0xa00000000",
++  "firmware_base": "0x8510b4000",
++  "firmware_max_size": "0x1e00000",
++  "adt_base": "0x851000000",
++  "adt_max_size": "0xb4000",
++  "boot_args_base": "0x8533e8000",
++  "boot_args_size": "0x4000",
++  "ramdisk_base": "0x860000000",
++  "ramdisk_max_size": "0x40000000",
++  "low_mem_ipa": "0x100000",
++  "low_mem_pa": "0x8a0100000",
++  "low_mem_size": "0x3ff00000",
++  "virtual_fb_base": "0x85f000000",
++  "virtual_fb_width": 2560,
++  "virtual_fb_height": 1600,
++  "virtual_fb_stride": 10240,
++  "pci_ecam": "0x690000000",
++  "pci_bar_window": "0x400000000",
++  "nvme_vintid": 64,
++  "xhci_base": "0x502280000",
++  "cpu_count": 8
++}
+diff --git a/mu b/mu
+index 8b4dc4b4e..b9aeb15ee 160000
+--- a/mu
++++ b/mu
+@@ -1 +1 @@
+-Subproject commit 8b4dc4b4e3ff8606d0af36163acf9de79b7b4737
++Subproject commit b9aeb15ee29f6addd4694f82c1648960e48e30e6
+diff --git a/scripts/build-standalone.sh b/scripts/build-standalone.sh
+index 193edc6e6..060b6951a 100755
+--- a/scripts/build-standalone.sh
++++ b/scripts/build-standalone.sh
+@@ -13,12 +13,14 @@ DISPLAY=physical
+ DEBUG=off
+ M1N1_DIAG=
+ APPLE_INPUT=on
++PLATFORM_ID=j313
+ VALIDATED_DARWIN_CLANG='Homebrew clang version 22.1.8'
+ 
+ usage() {
+     echo "usage: $0 [--release|--debug-build] [--check-python]" >&2
+     echo "          [--display none|physical|virtual|both] [--debug off|uart|full|monitor]" >&2
+     echo "          [--apple-input on|off]" >&2
++    echo "          [--platform j313|j457]" >&2
+     exit 2
+ }
+ 
+@@ -30,6 +32,7 @@ while [ "$#" -gt 0 ]; do
+         --display) [ "$#" -ge 2 ] || usage; DISPLAY=$2; shift 2 ;;
+         --debug) [ "$#" -ge 2 ] || usage; DEBUG=$2; shift 2 ;;
+         --apple-input) [ "$#" -ge 2 ] || usage; APPLE_INPUT=$2; shift 2 ;;
++        --platform) [ "$#" -ge 2 ] || usage; PLATFORM_ID=$2; shift 2 ;;
+         -h|--help) usage ;;
+         *) usage ;;
+     esac
+@@ -48,6 +51,31 @@ case "$APPLE_INPUT" in
+         ;;
+     *) usage ;;
+ esac
++# Board selection (Project Boot Camp). j313 is the upstream default and its pipeline is
++# unchanged. j457 (iMac21,2) is PROVISIONAL: it builds the J457 Mu package with a guest
++# layout that is still a verbatim J313 copy, and m1n1 is still J313-targeted, so j457
++# artifacts are build products only and must not be booted.
++case "$PLATFORM_ID" in
++    j313)
++        MU_PKG=MacBookAirMid2020Pkg
++        MU_PLATFORM_NAME=MacBookAirMid2020
++        MU_FD_NAME=J313MACBOOKAIRMID2020_EFI.fd
++        FIRMWARE_NAME=J313_EFI.fd
++        LAYOUT_JSON=config/j313-guest-layout.json
++        PLATFORM_FLAG=
++        APPLE_INPUT_AML_ARGS=
++        ;;
++    j457)
++        MU_PKG=iMac2021TwoPortPkg
++        MU_PLATFORM_NAME=iMac2021TwoPort
++        MU_FD_NAME=J457IMAC2021TWOPORT_EFI.fd
++        FIRMWARE_NAME=J457_EFI.fd
++        LAYOUT_JSON=config/j457-guest-layout.json
++        PLATFORM_FLAG=" --platform j457"
++        APPLE_INPUT_AML_ARGS=--expect-absent
++        ;;
++    *) usage ;;
++esac
+ if [ "$PROFILE" = debug ] && [ "$DEBUG" = full ]; then
+     M1N1_DIAG="$M1N1_DIAG RUNTIME_DIAG_VERBOSE=1"
+ fi
+@@ -100,7 +128,7 @@ if [ "$USE_CONTAINER" = 1 ] && [ "$CHECK_PYTHON" = 0 ] && [ "${STANDALONE_IN_CON
+     IMAGE=windows-on-m1-build:local
+     if [ "$DRY_RUN" = 1 ]; then
+         echo "docker build -t $IMAGE -f <repository-root>/Dockerfile.build <repository-root>"
+-        echo "docker run --rm -e STANDALONE_IN_CONTAINER=1 -e STANDALONE_BUILD_MU_ONLY=1 -e STANDALONE_PRESERVE_COMPONENTS=$PRESERVE_COMPONENTS -v <git-worktree-root>:/work -v <git-worktree-root>:<git-worktree-root> -w <container-repository-root> $IMAGE scripts/build-standalone.sh ${M1N1_RELEASE:+--release }--display $DISPLAY --debug $DEBUG"
++        echo "docker run --rm -e STANDALONE_IN_CONTAINER=1 -e STANDALONE_BUILD_MU_ONLY=1 -e STANDALONE_PRESERVE_COMPONENTS=$PRESERVE_COMPONENTS -v <git-worktree-root>:/work -v <git-worktree-root>:<git-worktree-root> -w <container-repository-root> $IMAGE scripts/build-standalone.sh ${M1N1_RELEASE:+--release }--display $DISPLAY --debug $DEBUG$PLATFORM_FLAG"
+     else
+         COMMON_DIR=$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir)
+         MOUNT_ROOT=$(dirname "$COMMON_DIR")
+@@ -119,7 +147,7 @@ if [ "$USE_CONTAINER" = 1 ] && [ "$CHECK_PYTHON" = 0 ] && [ "${STANDALONE_IN_CON
+         else
+             set -- "$@" --debug-build
+         fi
+-        set -- "$@" --display "$DISPLAY" --debug "$DEBUG"
++        set -- "$@" --display "$DISPLAY" --debug "$DEBUG" --platform "$PLATFORM_ID"
+         docker run --rm \
+             -e STANDALONE_IN_CONTAINER=1 \
+             -e STANDALONE_BUILD_MU_ONLY=1 \
+@@ -191,28 +219,28 @@ if [ "$DRY_RUN" = 1 ]; then
+ cd <repository-root>
+ $COMPONENT_SETUP
+ $MU_PYTHON_SELECTED -m venv .build/mu-venv
+-.build/mu-venv/bin/stuart_setup -c Platform/MacBookAirMid2020Pkg/PlatformBuild.py TOOL_CHAIN_TAG=CLANGPDB
+-.build/mu-venv/bin/stuart_update -c Platform/MacBookAirMid2020Pkg/PlatformBuild.py TOOL_CHAIN_TAG=CLANGPDB
+-.build/mu-venv/bin/stuart_build -c Platform/MacBookAirMid2020Pkg/PlatformBuild.py TOOL_CHAIN_TAG=CLANGPDB TARGET=$BUILD_TARGET BLD_*_AIC_BUILD=FALSE
+-mkdir -p dist/j313/$ARTIFACT_PROFILE
+-create temporary sibling for dist/j313/$ARTIFACT_PROFILE
++.build/mu-venv/bin/stuart_setup -c Platform/$MU_PKG/PlatformBuild.py TOOL_CHAIN_TAG=CLANGPDB
++.build/mu-venv/bin/stuart_update -c Platform/$MU_PKG/PlatformBuild.py TOOL_CHAIN_TAG=CLANGPDB
++.build/mu-venv/bin/stuart_build -c Platform/$MU_PKG/PlatformBuild.py TOOL_CHAIN_TAG=CLANGPDB TARGET=$BUILD_TARGET BLD_*_AIC_BUILD=FALSE
++mkdir -p dist/$PLATFORM_ID/$ARTIFACT_PROFILE
++create temporary sibling for dist/$PLATFORM_ID/$ARTIFACT_PROFILE
+ make -C m1n1_windows clean
+ make -C m1n1_windows -j$JOBS ${M1N1_RELEASE:+RELEASE=1} $M1N1_DIAG EXTRA_CFLAGS=-DM1N1_STAGE0
+-copy m1n1_windows/build/m1n1.bin to dist/j313/$ARTIFACT_PROFILE/m1n1-stage0.bin
++copy m1n1_windows/build/m1n1.bin to dist/$PLATFORM_ID/$ARTIFACT_PROFILE/m1n1-stage0.bin
+ make -C m1n1_windows clean
+ make -C m1n1_windows -j$JOBS ${M1N1_RELEASE:+RELEASE=1} $M1N1_DIAG EXTRA_CFLAGS=-DM1N1_STAGE1
+-copy m1n1_windows/build/m1n1.bin to dist/j313/$ARTIFACT_PROFILE/m1n1-stage1.bin
++copy m1n1_windows/build/m1n1.bin to dist/$PLATFORM_ID/$ARTIFACT_PROFILE/m1n1-stage1.bin
+ make -C m1n1_windows clean
+ build plain chainload m1n1.macho
+ make -C m1n1_windows -j$JOBS ${M1N1_RELEASE:+RELEASE=1} $M1N1_DIAG
+-copy plain m1n1.macho to dist/j313/$ARTIFACT_PROFILE/m1n1.macho
+-python3 tools/generate_guest_layout.py --check
+-python3 tools/pack_boot.py --stage0-m1n1 dist/j313/$ARTIFACT_PROFILE/m1n1-stage0.bin --stage1-m1n1 dist/j313/$ARTIFACT_PROFILE/m1n1-stage1.bin --firmware mu/Build/MacBookAirMid2020-AARCH64/${BUILD_TARGET}_CLANGPDB/FV/J313MACBOOKAIRMID2020_EFI.fd --layout config/j313-guest-layout.json --output dist/j313/$ARTIFACT_PROFILE/boot.bin --display $DISPLAY --debug $DEBUG --source-commit <m1n1-source-commit> --compiler <compiler-identity>
+-PYTHONPATH=. python3 -c 'from pathlib import Path; from bootstrap_image import parse_bootstrap; from standalone_image import parse_image; outer, inner = parse_bootstrap(Path("dist/j313/$ARTIFACT_PROFILE/boot.bin").read_bytes()); nested, firmware = parse_image(inner); assert outer.flags == nested.flags; print("validated outer parse_bootstrap and nested parse_image")'
+-copy m1n1.macho and J313_EFI.fd to dist/j313/$ARTIFACT_PROFILE
+-write dist/j313/$ARTIFACT_PROFILE/SHA256SUMS and dist/j313/$ARTIFACT_PROFILE/MANIFEST.json
+-python3 tools/artifact_manifest.py create ${MANIFEST_DIRTY:+--allow-dirty }--root <repository-root> --directory dist/j313/$ARTIFACT_PROFILE --profile $PROFILE
+-publish complete profile atomically to dist/j313/$ARTIFACT_PROFILE
++copy plain m1n1.macho to dist/$PLATFORM_ID/$ARTIFACT_PROFILE/m1n1.macho
++python3 tools/generate_guest_layout.py --check$PLATFORM_FLAG
++python3 tools/pack_boot.py --stage0-m1n1 dist/$PLATFORM_ID/$ARTIFACT_PROFILE/m1n1-stage0.bin --stage1-m1n1 dist/$PLATFORM_ID/$ARTIFACT_PROFILE/m1n1-stage1.bin --firmware mu/Build/${MU_PLATFORM_NAME}-AARCH64/${BUILD_TARGET}_CLANGPDB/FV/$MU_FD_NAME --layout $LAYOUT_JSON --output dist/$PLATFORM_ID/$ARTIFACT_PROFILE/boot.bin --display $DISPLAY --debug $DEBUG --source-commit <m1n1-source-commit> --compiler <compiler-identity>
++PYTHONPATH=. python3 -c 'from pathlib import Path; from bootstrap_image import parse_bootstrap; from standalone_image import parse_image; outer, inner = parse_bootstrap(Path("dist/$PLATFORM_ID/$ARTIFACT_PROFILE/boot.bin").read_bytes()); nested, firmware = parse_image(inner); assert outer.flags == nested.flags; print("validated outer parse_bootstrap and nested parse_image")'
++copy m1n1.macho and $FIRMWARE_NAME to dist/$PLATFORM_ID/$ARTIFACT_PROFILE
++write dist/$PLATFORM_ID/$ARTIFACT_PROFILE/SHA256SUMS and dist/$PLATFORM_ID/$ARTIFACT_PROFILE/MANIFEST.json
++python3 tools/artifact_manifest.py create ${MANIFEST_DIRTY:+--allow-dirty }--root <repository-root> --directory dist/$PLATFORM_ID/$ARTIFACT_PROFILE --profile $PROFILE$PLATFORM_FLAG
++publish complete profile atomically to dist/$PLATFORM_ID/$ARTIFACT_PROFILE
+ EOF
+     exit 0
+ fi
+@@ -249,7 +277,7 @@ if [ "$SKIP_MU" != 1 ]; then
+     "$VENV/bin/pip" install -q -r "$ROOT/mu/pip-requirements.txt"
+     "$VENV/bin/pip" install -q "setuptools<81" wheel
+ 
+-    PLATFORM=Platform/MacBookAirMid2020Pkg/PlatformBuild.py
++    PLATFORM=Platform/$MU_PKG/PlatformBuild.py
+     (
+         cd "$ROOT/mu"
+         "$VENV/bin/stuart_setup" -c "$PLATFORM" TOOL_CHAIN_TAG=CLANGPDB
+@@ -265,12 +293,12 @@ fi
+ # EDK2's second Trim pass silently discards C-preprocessor include bodies from
+ # ASL.  Gate the compiled table itself so a firmware image can never be
+ # published after losing the generated APPL0001 resource contract.
+-DSDT_AML="$ROOT/mu/Build/MacBookAirMid2020-AARCH64/${BUILD_TARGET}_CLANGPDB/AARCH64/MacBookAirMid2020Pkg/AcpiTables/DeviceAcpiTables/OUTPUT/DSDT.aml"
+-python3 "$ROOT/tools/verify_apple_input_acpi_aml.py" "$DSDT_AML"
++DSDT_AML="$ROOT/mu/Build/${MU_PLATFORM_NAME}-AARCH64/${BUILD_TARGET}_CLANGPDB/AARCH64/$MU_PKG/AcpiTables/DeviceAcpiTables/OUTPUT/DSDT.aml"
++python3 "$ROOT/tools/verify_apple_input_acpi_aml.py" $APPLE_INPUT_AML_ARGS "$DSDT_AML"
+ 
+ [ "$MU_ONLY" != 1 ] || exit 0
+ 
+-PROFILE_PARENT="$ROOT/dist/j313"
++PROFILE_PARENT="$ROOT/dist/$PLATFORM_ID"
+ FINAL_DIST="$PROFILE_PARENT/$ARTIFACT_PROFILE"
+ mkdir -p "$PROFILE_PARENT"
+ DIST=$(mktemp -d "$PROFILE_PARENT/.${ARTIFACT_PROFILE}.new.XXXXXX")
+@@ -310,14 +338,14 @@ trap cleanup_staging EXIT HUP INT TERM
+     ./tests/run_host_tests.sh
+ )
+ 
+-python3 "$ROOT/tools/generate_guest_layout.py" --check
++python3 "$ROOT/tools/generate_guest_layout.py" --check$PLATFORM_FLAG
+ 
+-FD="$ROOT/mu/Build/MacBookAirMid2020-AARCH64/${BUILD_TARGET}_CLANGPDB/FV/J313MACBOOKAIRMID2020_EFI.fd"
++FD="$ROOT/mu/Build/${MU_PLATFORM_NAME}-AARCH64/${BUILD_TARGET}_CLANGPDB/FV/$MU_FD_NAME"
+ python3 "$ROOT/tools/pack_boot.py" \
+     --stage0-m1n1 "$DIST/m1n1-stage0.bin" \
+     --stage1-m1n1 "$DIST/m1n1-stage1.bin" \
+     --firmware "$FD" \
+-    --layout "$ROOT/config/j313-guest-layout.json" \
++    --layout "$ROOT/$LAYOUT_JSON" \
+     --output "$DIST/boot.bin" \
+     --display "$DISPLAY" \
+     --debug "$DEBUG" \
+@@ -326,7 +354,7 @@ python3 "$ROOT/tools/pack_boot.py" \
+ PYTHONPATH="$ROOT" python3 -c \
+     'from pathlib import Path; import sys; from bootstrap_image import parse_bootstrap; from standalone_image import parse_image; outer, inner = parse_bootstrap(Path(sys.argv[1]).read_bytes()); nested, firmware = parse_image(inner); assert outer.flags == nested.flags; print(f"Validated outer flags={outer.flags:#x}, nested flags={nested.flags:#x}, firmware={len(firmware)} bytes")' \
+     "$DIST/boot.bin"
+-cp "$FD" "$DIST/J313_EFI.fd"
++cp "$FD" "$DIST/$FIRMWARE_NAME"
+ 
+ if [ "$PROFILE" = release ]; then
+     python3 "$ROOT/tools/check_release_binary.py" "$DIST/m1n1.macho"
+@@ -335,15 +363,15 @@ fi
+ (
+     cd "$DIST"
+     if command -v sha256sum >/dev/null 2>&1; then
+-        sha256sum boot.bin m1n1-stage0.bin m1n1-stage1.bin m1n1.macho J313_EFI.fd >SHA256SUMS
++        sha256sum boot.bin m1n1-stage0.bin m1n1-stage1.bin m1n1.macho $FIRMWARE_NAME >SHA256SUMS
+     else
+-        shasum -a 256 boot.bin m1n1-stage0.bin m1n1-stage1.bin m1n1.macho J313_EFI.fd >SHA256SUMS
++        shasum -a 256 boot.bin m1n1-stage0.bin m1n1-stage1.bin m1n1.macho $FIRMWARE_NAME >SHA256SUMS
+     fi
+ )
+ python3 "$ROOT/tools/artifact_manifest.py" create $MANIFEST_DIRTY \
+     --root "$ROOT" --directory "$DIST" --profile "$PROFILE" \
+-    --display "$DISPLAY" --debug "$DEBUG" --compiler "$M1N1_COMPILER" \
+-    boot.bin m1n1-stage0.bin m1n1-stage1.bin m1n1.macho J313_EFI.fd
++    --display "$DISPLAY" --debug "$DEBUG" --compiler "$M1N1_COMPILER" --platform "$PLATFORM_ID" \
++    boot.bin m1n1-stage0.bin m1n1-stage1.bin m1n1.macho "$FIRMWARE_NAME"
+ 
+ BACKUP="$PROFILE_PARENT/.${PROFILE}.old.$$"
+ if [ -e "$FINAL_DIST" ]; then
+diff --git a/tests/test_bootcamp_j457.py b/tests/test_bootcamp_j457.py
+new file mode 100644
+index 000000000..12dba6896
+--- /dev/null
++++ b/tests/test_bootcamp_j457.py
+@@ -0,0 +1,75 @@
++"""Project Boot Camp: J457 (iMac21,2) platform switch in the build tooling.
++
++J313 behaviour is covered by the upstream tests; these pin the additive j457 path.
++"""
++
++from pathlib import Path
++import os
++import subprocess
++import sys
++import unittest
++
++ROOT = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(ROOT / "tools"))
++
++from verify_apple_input_acpi_aml import AmlContractError, verify_aml_absent  # noqa: E402
++
++
++def dry_run(*args: str) -> subprocess.CompletedProcess:
++    environment = dict(os.environ, BUILD_STANDALONE_DRY_RUN="1")
++    environment.pop("STANDALONE_BUILD_CONTAINER", None)
++    return subprocess.run(
++        ["sh", str(ROOT / "scripts/build-standalone.sh"), *args],
++        cwd=ROOT, env=environment, capture_output=True, text=True, check=False,
++    )
++
++
++class J457PlatformSwitchTests(unittest.TestCase):
++    def test_j457_dry_run_uses_the_imac_package_and_outputs(self):
++        result = dry_run("--platform", "j457")
++        self.assertEqual(result.returncode, 0, result.stderr)
++        out = result.stdout
++        self.assertIn("stuart_build -c Platform/iMac2021TwoPortPkg/PlatformBuild.py", out)
++        self.assertIn("mu/Build/iMac2021TwoPort-AARCH64/RELEASE_CLANGPDB/FV/J457IMAC2021TWOPORT_EFI.fd", out)
++        self.assertIn("--layout config/j457-guest-layout.json", out)
++        self.assertIn("python3 tools/generate_guest_layout.py --check --platform j457", out)
++        self.assertIn("copy m1n1.macho and J457_EFI.fd to dist/j457/release", out)
++        self.assertIn("--profile release --platform j457", out)
++        self.assertNotIn("MacBookAirMid2020", out)
++        self.assertNotIn("dist/j313", out)
++
++    def test_default_platform_is_still_j313(self):
++        out = dry_run().stdout
++        self.assertIn("Platform/MacBookAirMid2020Pkg/PlatformBuild.py", out)
++        self.assertIn("dist/j313/release/boot.bin", out)
++        self.assertNotIn("--platform", out)
++
++    def test_unknown_platform_is_rejected(self):
++        result = dry_run("--platform", "j999")
++        self.assertNotEqual(result.returncode, 0)
++        self.assertIn("usage:", result.stderr)
++
++    def test_layout_generator_accepts_both_platforms(self):
++        for platform in ("j313", "j457"):
++            result = subprocess.run(
++                [sys.executable, str(ROOT / "tools/generate_guest_layout.py"), "--check", "--platform", platform],
++                cwd=ROOT, capture_output=True, text=True, check=False,
++            )
++            self.assertEqual(result.returncode, 0, f"{platform}: {result.stderr}")
++
++
++class AppleInputAbsentTests(unittest.TestCase):
++    def test_absent_check_accepts_a_table_without_the_node(self):
++        verify_aml_absent(b"DSDT....COM0APPL8900XHC1PNP0D15")
++
++    def test_absent_check_rejects_apple_input_hid(self):
++        with self.assertRaises(AmlContractError):
++            verify_aml_absent(b"DSDT....APPL0001")
++
++    def test_absent_check_rejects_ainp_device(self):
++        with self.assertRaises(AmlContractError):
++            verify_aml_absent(b"DSDT....AINP")
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tools/artifact_manifest.py b/tools/artifact_manifest.py
+index 0c49742dc..d5b1553bc 100644
+--- a/tools/artifact_manifest.py
++++ b/tools/artifact_manifest.py
+@@ -26,6 +26,17 @@ ARTIFACT_ROLES = {
+     "m1n1-stage1.bin": "autonomous-stage1",
+     "m1n1.macho": "assisted-chainload",
+     "J313_EFI.fd": "guest-firmware",
++    "J457_EFI.fd": "guest-firmware",
++}
++
++# J457 (iMac21,2) is PROVISIONAL: its layout is a verbatim J313 copy until captured on
++# J457, so its contract currently equals the J313 contract. It is kept as a separate
++# constant so a captured J457 layout changes only this entry.
++J457_GUEST_CONTRACT = dict(J313_GUEST_CONTRACT)
++
++PLATFORMS = {
++    "j313": {"layout": "j313-guest-layout.json", "contract": J313_GUEST_CONTRACT},
++    "j457": {"layout": "j457-guest-layout.json", "contract": J457_GUEST_CONTRACT},
+ }
+ 
+ 
+@@ -82,6 +93,7 @@ def create_manifest(
+     compiler: str,
+     allow_dirty: bool = False,
+     artifact_roles: dict[str, str] | None = None,
++    platform: str = "j313",
+ ) -> Path:
+     root = root.resolve()
+     artifact_dir = artifact_dir.resolve()
+@@ -91,14 +103,17 @@ def create_manifest(
+         raise ManifestError("dirty source is allowed only for debug artifacts")
+     if not compiler.strip():
+         raise ManifestError("compiler identity is empty")
+-    layout_path = root / "config" / "j313-guest-layout.json"
++    if platform not in PLATFORMS:
++        raise ManifestError(f"unsupported platform: {platform}")
++    layout_path = root / "config" / PLATFORMS[platform]["layout"]
+     try:
+         layout = json.loads(layout_path.read_text(encoding="utf-8"))
+     except (OSError, json.JSONDecodeError) as error:
+         raise ManifestError(f"cannot read guest layout: {layout_path}") from error
+-    guest_contract = {key: layout.get(key) for key in J313_GUEST_CONTRACT}
+-    if guest_contract != J313_GUEST_CONTRACT:
+-        raise ManifestError("guest layout does not match the J313 release contract")
++    expected_contract = PLATFORMS[platform]["contract"]
++    guest_contract = {key: layout.get(key) for key in expected_contract}
++    if guest_contract != expected_contract:
++        raise ManifestError(f"guest layout does not match the {platform.upper()} release contract")
+     root_revision = _source_revision(root, allow_dirty=allow_dirty)
+     revisions = {
+         "root_commit": root_revision["commit"],
+@@ -126,7 +141,7 @@ def create_manifest(
+         artifacts[name] = record
+     data = {
+         "format_version": 2,
+-        "platform": "j313",
++        "platform": platform,
+         "profile": profile,
+         "display": display,
+         "debug": debug,
+@@ -155,7 +170,7 @@ def verify_manifest(
+         data = json.loads(path.read_text(encoding="utf-8"))
+     except (OSError, json.JSONDecodeError) as error:
+         raise ManifestError(f"cannot read manifest: {path}") from error
+-    if data.get("format_version") != 2 or data.get("platform") != "j313":
++    if data.get("format_version") != 2 or data.get("platform") not in PLATFORMS:
+         raise ManifestError("unsupported artifact manifest")
+     if expected_profile is not None and data.get("profile") != expected_profile:
+         raise ManifestError(
+@@ -171,7 +186,7 @@ def verify_manifest(
+         )
+     if not data.get("compiler") or len(data.get("guest_layout_sha256", "")) != 64:
+         raise ManifestError("incomplete artifact provenance")
+-    if data.get("guest_contract") != J313_GUEST_CONTRACT:
++    if data.get("guest_contract") != PLATFORMS[data["platform"]]["contract"]:
+         raise ManifestError("guest contract mismatch")
+     for name, record in data.get("artifacts", {}).items():
+         artifact = path.parent / name
+@@ -198,6 +213,7 @@ def main() -> int:
+     create.add_argument("--debug", required=True)
+     create.add_argument("--compiler", required=True)
+     create.add_argument("--allow-dirty", action="store_true")
++    create.add_argument("--platform", choices=sorted(PLATFORMS), default="j313")
+     create.add_argument("artifacts", nargs="+")
+     verify = subparsers.add_parser("verify")
+     verify.add_argument("manifest", type=Path)
+@@ -218,6 +234,7 @@ def main() -> int:
+                     args.artifacts,
+                     compiler=args.compiler,
+                     allow_dirty=args.allow_dirty,
++                    platform=args.platform,
+                 )
+             )
+         else:
+diff --git a/tools/generate_guest_layout.py b/tools/generate_guest_layout.py
+index 733cda45d..d58f8ea02 100644
+--- a/tools/generate_guest_layout.py
++++ b/tools/generate_guest_layout.py
+@@ -12,23 +12,45 @@ sys.path.insert(0, str(ROOT))
+ from guest_layout import load_layout, render_c, render_dsc, validate_fdf
+ 
+ 
+-CONFIG = ROOT / "config/j313-guest-layout.json"
+-OUTPUTS = {
+-    ROOT / "m1n1_windows/src/hv_autonomous_layout.generated.h": render_c,
+-    ROOT / "mu/Platform/MacBookAirMid2020Pkg/J313GuestLayout.dsc.inc": render_dsc,
++J313_CONFIG = ROOT / "config/j313-guest-layout.json"
++M1N1_HEADER = ROOT / "m1n1_windows/src/hv_autonomous_layout.generated.h"
++
++# Per-platform outputs: (generated file, renderer, layout config).
++# J457 (iMac21,2) is PROVISIONAL: config/j457-guest-layout.json is a verbatim copy of
++# the J313 values until firmware_base/boot_args_base/ram_end are captured from a real
++# m1n1 boot on J457. m1n1 is still J313-targeted, so its shared header stays rendered
++# from the J313 layout for both platforms.
++PLATFORMS = {
++    "j313": {
++        "config": J313_CONFIG,
++        "outputs": [
++            (M1N1_HEADER, render_c, J313_CONFIG),
++            (ROOT / "mu/Platform/MacBookAirMid2020Pkg/J313GuestLayout.dsc.inc", render_dsc, J313_CONFIG),
++        ],
++        "fdf": ROOT / "mu/Platform/MacBookAirMid2020Pkg/MacBookAirMid2020.fdf",
++    },
++    "j457": {
++        "config": ROOT / "config/j457-guest-layout.json",
++        "outputs": [
++            (M1N1_HEADER, render_c, J313_CONFIG),
++            (ROOT / "mu/Platform/iMac2021TwoPortPkg/J457GuestLayout.dsc.inc", render_dsc,
++             ROOT / "config/j457-guest-layout.json"),
++        ],
++        "fdf": ROOT / "mu/Platform/iMac2021TwoPortPkg/iMac2021TwoPort.fdf",
++    },
+ }
+-FDF = ROOT / "mu/Platform/MacBookAirMid2020Pkg/MacBookAirMid2020.fdf"
+ 
+ 
+ def main() -> int:
+     parser = argparse.ArgumentParser()
+     parser.add_argument("--check", action="store_true")
++    parser.add_argument("--platform", choices=sorted(PLATFORMS), default="j313")
+     args = parser.parse_args()
+-    layout = load_layout(CONFIG)
+-    validate_fdf(layout, FDF.read_text())
++    platform = PLATFORMS[args.platform]
++    validate_fdf(load_layout(platform["config"]), platform["fdf"].read_text())
+     stale = []
+-    for path, renderer in OUTPUTS.items():
+-        content = renderer(layout)
++    for path, renderer, config in platform["outputs"]:
++        content = renderer(load_layout(config))
+         if args.check:
+             if not path.exists() or path.read_text() != content:
+                 stale.append(path.relative_to(ROOT))
+diff --git a/tools/verify_apple_input_acpi_aml.py b/tools/verify_apple_input_acpi_aml.py
+index 9c7f7410a..0f3b06a01 100644
+--- a/tools/verify_apple_input_acpi_aml.py
++++ b/tools/verify_apple_input_acpi_aml.py
+@@ -32,15 +32,30 @@ def verify_aml(aml: bytes) -> None:
+     _require_once(aml, (0x361).to_bytes(4, "little"), "guest INTID 865")
+ 
+ 
++def verify_aml_absent(aml: bytes) -> None:
++    """Platforms without SPI keyboard/trackpad (e.g. J457 iMac) must not expose the node."""
++    for value, description in ((b"AINP", "Device(AINP)"), (b"APPL0001", "APPL0001 _HID")):
++        if value in aml:
++            raise AmlContractError(f"compiled DSDT must not contain {description} on this platform")
++
++
+ def main() -> int:
+     parser = argparse.ArgumentParser()
+     parser.add_argument("aml", type=Path, help="compiled DSDT.aml")
++    parser.add_argument("--expect-absent", action="store_true",
++                        help="require that no Apple SPI input node is present")
+     args = parser.parse_args()
+     try:
+-        verify_aml(args.aml.read_bytes())
++        if args.expect_absent:
++            verify_aml_absent(args.aml.read_bytes())
++        else:
++            verify_aml(args.aml.read_bytes())
+     except (OSError, AmlContractError) as exc:
+         parser.error(str(exc))
+-    print(f"validated Apple input ACPI contract: {args.aml}")
++    if args.expect_absent:
++        print(f"validated absence of Apple input ACPI node: {args.aml}")
++    else:
++        print(f"validated Apple input ACPI contract: {args.aml}")
+     return 0
+ 
+ 

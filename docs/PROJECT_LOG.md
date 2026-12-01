@@ -176,3 +176,14 @@ Five parallel research agents launched:
 - J313 regression gate: full release rebuild, SHA256SUMS byte-identical to M0 (also proves reproducible builds).
 - Disk: dipped to 20 GB free during builds. Docker cache pruned + fstrim → 29 GB free; colima stopped.
 - Not bootable on J457 yet: guest layout values are provisional J313 copies pending an on-device capture.
+
+### M1 increment 2: build-tooling platform switch
+- Owner approved ("Yes, continue"). Root branch `bootcamp/j457` `d4f2e407`: `--platform j313|j457` across
+  build-standalone.sh, generate_guest_layout.py, artifact_manifest.py, verify_apple_input_acpi_aml.py (--expect-absent);
+  config/j457-guest-layout.json (provisional J313 copy); 7 new tests; mu gitlink → `b9aeb15e`.
+- **Correction of own increment-1 work:** "PROVISIONAL" comment in the generated J457GuestLayout.dsc.inc would fail the
+  generator's byte-exact --check. Removed (mu `b9aeb15e`, patch 0003).
+- **Mistake caught:** first dry-run comparison ran in zsh (no word splitting), so 2 baselines were usage text. Redone in
+  bash against the original script: 12/12 identical.
+- Gates: 37/37 tests; J313 real release byte-identical to M0; J457 real release builds and validates as `j457`.
+  m1n1 binaries in dist/j457 are identical to J313's (m1n1 still J313-targeted). Not bootable on J457.

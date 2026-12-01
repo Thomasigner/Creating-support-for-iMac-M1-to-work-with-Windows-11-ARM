@@ -8,7 +8,22 @@
 | **M1 / increment 1: J457 Mu platform package** | iMac21,2 Project Mu firmware only (`iMac2021TwoPortPkg` + `iMacFamilyPkg`) | **Compiles**; DSDT verified by disassembly; J313 artifacts byte-identical to M0 | 2026-11-30 |
 | **M1 / increment 2: build-tooling platform switch** | `build-standalone.sh --platform j313\|j457` | **Full J457 release pipeline builds** (`dist/j457/release`, manifest validated); J313 byte-identical to M0; 37/37 tooling tests | 2026-11-30 |
 | **M1 / increment 3: hypervisor J457 target** | m1n1 `make PLATFORM=j457` | **J457 m1n1 builds** with its own launch target, ADT board check and fail-closed golden; 47/47 host tests; J313 code byte-identical (proved with pinned version tag) | 2026-11-30 |
-| M1 / next: J457 launch capture (needs the iMac booted into m1n1) | iMac21,2 | Not started: owner action required | — |
+| **M1 / SMBIOS identity** | J457 firmware publishes iMac21,2 + All-in-One chassis | **Builds**; identity strings present in the J457 SMBIOS module; J313 byte-identical (tag-pinned) | 2026-11-30 |
+| M1 / next: J457 launch capture (needs the iMac booted into m1n1) | iMac21,2 | Not started: owner action required (docs/BOOT_TEST_PROCEDURE.md) | — |
+
+### SMBIOS identity (Mu `1b5714f0`, root `ac78165f`, patches mu/0004 + windows-on-m1/0004)
+
+Upstream `SmbiosInfoDxe.c` ignored every platform's `PcdSmbiosSystem*` (hard-coded "Not Specified", chassis 0x0A Laptop).
+New opt-in module `SmbiosInfoDxePlatform.inf` (same source, `-DAPPLE_SMBIOS_PLATFORM_IDENTITY -DAPPLE_SMBIOS_CHASSIS_TYPE=0x0D`),
+used only by `iMac2021TwoPortPkg`. Serial number deliberately left "Not Specified".
+
+| Gate | Result |
+|---|---|
+| J313 release with `M1N1_VERSION_TAG=9cd80ac6` | **all 5 artifacts byte-identical to M0** (the shared `.c` change is invisible to J313) |
+| J457 release | exit 0; 5/5 SHA256SUMS; "validated j457 release artifacts" |
+| `SmBiosTableDxePlatform.efi` strings | `iMac21,2`, `iMac (24-inch, M1, 2021)`, `iMac (iMac21,2)`: each present once |
+| J313 normal release (true tag) | exit 0; "validated j313 release artifacts" (restores honest provenance in `dist/j313`) |
+| Process | An earlier J313 rebuild ran while this source was being edited and was **correctly refused** by the manifest gate ("tracked source is dirty"). Rule adopted: no edits in the build tree while a build runs |
 
 > **The M0 artifacts are for J313 (MacBook Air), not this iMac.** They prove the toolchain and pins work. They must not be
 > installed on the iMac (their own launch preflight checks the J313 identity, RAM size and ADT digest, and would refuse anyway).

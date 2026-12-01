@@ -59,7 +59,10 @@ Power on → SecureROM → iBoot (internal SSD; reads LocalPolicy)
 ## Blockers, by kind
 
 **Physical / owner actions (later stage, not done by this project):**
-1. Free internal space (only ~30 GB free) and create partitions (deferred by owner).
+1. Free internal space and create partitions (deferred by owner). **Updated 2026-11-30 (verified in
+   asahi-installer `src/main.py:14,19`):** the installer only offers a resize if macOS keeps > 38 GB free and ≥ 10 GB is
+   released, so **~50 GB free is needed just to install the boot stub**. ~125–145 GB free to also reserve Windows space.
+   Today: ~30 GB free. See docs/BOOT_TEST_PROCEDURE.md §2.1.
 2. Install the boot stub: boot to 1TR (hold power), set Permissive Security for the stub only, enter credentials.
 3. **Second machine for bring-up (strongly recommended):** every upstream project brought up new hardware in
    *assisted mode*: a second computer runs the m1n1 proxy over a USB-C cable and captures logs. Without one,
@@ -81,7 +84,9 @@ Power on → SecureROM → iBoot (internal SSD; reads LocalPolicy)
 7. USB port mapping. 8. Windows driver builds need a Windows + WDK environment (cannot be done on macOS).
 
 **Upstream risk:**
-9. paulsmir `main` is unbuildable, so we pin to tag `j313-8core-native-input-v1`. 10. Most claims are single-developer
+9. paulsmir `main` is unbuildable, so we pin to tag `j313-8core-native-input-v1`. That pinned m1n1 fork's firmware table
+   ends at macOS 15.0 (`src/firmware.c:43`), while this iMac's system firmware is mBoot-20457.41.3 (macOS 27). Display
+   handling after chainload on this firmware is **unvalidated** and may need an upstream m1n1 backport. 10. Most claims are single-developer
 self-reports with no third-party reproduction.
 
 ## Realistic milestones

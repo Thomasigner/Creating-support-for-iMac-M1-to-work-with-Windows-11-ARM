@@ -1,0 +1,52 @@
+{
+  "artifacts": {
+    "J457_EFI.fd": {
+      "role": "guest-firmware",
+      "sha256": "f84d33a8245efc244b470c77cd6b8b7230b922e446628bd29a8b04ba98a6a54e",
+      "size": 30965760
+    },
+    "boot.bin": {
+      "role": "standalone-bootstrap",
+      "sha256": "bab8182a789a4eb4ebe15a6f09aa76ef8532e98284b99e66a40d9454efe06142",
+      "size": 2700516
+    },
+    "m1n1-stage0.bin": {
+      "role": "autonomous-stage0",
+      "sha256": "d25e4cc297ccd8ad07fa58b6e66816a3f98ce719e99eebe4cd5e0791cee66525",
+      "size": 1441792
+    },
+    "m1n1-stage1.bin": {
+      "role": "autonomous-stage1",
+      "sha256": "789e589e8519c3968a77f8c962540247e523d8753aeab7fb9688ee31200dc29c",
+      "size": 1441792
+    },
+    "m1n1.macho": {
+      "role": "assisted-chainload",
+      "sha256": "8b3641a387794cc97e99a07182437ceef95f3c08be9d19d27f30de7fcb50cf81",
+      "size": 917504
+    }
+  },
+  "compiler": "Homebrew clang version 22.1.8",
+  "debug": "off",
+  "display": "physical",
+  "format_version": 2,
+  "guest_contract": {
+    "cpu_count": 8,
+    "layout_version": 1,
+    "phys_base": "0x850000000",
+    "ram_end": "0xa00000000",
+    "virtual_fb_base": "0x85f000000",
+    "virtual_fb_height": 1600,
+    "virtual_fb_stride": 10240,
+    "virtual_fb_width": 2560
+  },
+  "guest_layout_sha256": "c1d3206b6f04ae3e11038d22010ad760b031c55bed8f121574ca19e0cad5b358",
+  "m1n1_windows_commit": "6a55d3791ae6d017c2032f7563606e75db4eb4d4",
+  "m1n1_windows_dirty": false,
+  "mu_commit": "1b5714f0ce69cb48e356c85f2fd20f49d6010710",
+  "mu_dirty": false,
+  "platform": "j457",
+  "profile": "release",
+  "root_commit": "ac78165fdcea56bc26ac6395c32a4333cd269ba1",
+  "source_dirty": false
+}

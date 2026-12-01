@@ -1,0 +1,16 @@
+From ac78165fdcea56bc26ac6395c32a4333cd269ba1 Mon Sep 17 00:00:00 2001
+From: Project Boot Camp <bootcamp@localhost>
+Date: Mon, 30 Nov 2026 22:00:53 -0500
+Subject: [PATCH] mu: J457 SMBIOS identity (iMac21,2, All-in-One chassis)
+
+---
+ mu | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/mu b/mu
+index b9aeb15ee..1b5714f0c 160000
+--- a/mu
++++ b/mu
+@@ -1 +1 @@
+-Subproject commit b9aeb15ee29f6addd4694f82c1648960e48e30e6
++Subproject commit 1b5714f0ce69cb48e356c85f2fd20f49d6010710

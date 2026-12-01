@@ -243,3 +243,10 @@ Five parallel research agents launched:
   PMU boot-error counter. Reaching proxy mode also needs an ESP `boot.bin` rename (a disk write). Doc corrected.
 - tools/capture_j457_phase_a.py: draft capture script (reads boot-args/ADT over the proxy, avoids `m1n1.setup`, writes the
   raw ADT only to a private 0600 directory). Syntax-checked, **never run on hardware**.
+
+### Session-1 close-out
+- SMBIOS gates: J313 tag-pinned build byte-identical to M0; J457 builds; identity strings present; J313 republished with
+  true tag. Patches mu/0004 + windows-on-m1/0004. Docker cache pruned, colima stopped, ~30 GB free.
+- FEASIBILITY_REPORT updated (stub needs ~50 GB free; m1n1 firmware table gap).
+- docs/PREINSTALLATION_READINESS.md: **NOT READY — BOOT OR DRIVER INFRASTRUCTURE INCOMPLETE**. Next owner step: free
+  ~50 GB, then BOOT_TEST_PROCEDURE.md Stage 1 + Phase A capture with the MacBook Pro.

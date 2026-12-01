@@ -1,0 +1,146 @@
+From 1b5714f0ce69cb48e356c85f2fd20f49d6010710 Mon Sep 17 00:00:00 2001
+From: Project Boot Camp <bootcamp@localhost>
+Date: Mon, 30 Nov 2026 22:00:53 -0500
+Subject: [PATCH] SmbiosInfoDxe: opt-in platform identity; iMac2021TwoPort
+ publishes iMac21,2
+
+SmbiosInfoDxe.c hard-codes 'Not Specified' strings and a Laptop chassis, so the
+PcdSmbiosSystem* values each platform sets were never used. Add a variant module
+SmbiosInfoDxePlatform.inf (same source, -DAPPLE_SMBIOS_PLATFORM_IDENTITY
+-DAPPLE_SMBIOS_CHASSIS_TYPE=0x0D) that fills Type 1 product/version/SKU/family from
+the PCDs and sets Type 3 to All in One. Only iMac2021TwoPortPkg uses it; the shared
+INF and other platforms are unchanged. Serial number stays 'Not Specified'.
+---
+ .../iMac2021TwoPortPkg/iMac2021TwoPort.dsc    |  2 +
+ .../iMac2021TwoPortPkg/iMac2021TwoPort.fdf    |  2 +-
+ .../Drivers/SmbiosInfoDxe/SmbiosInfoDxe.c     | 12 ++++
+ .../SmbiosInfoDxe/SmbiosInfoDxePlatform.inf   | 64 +++++++++++++++++++
+ 4 files changed, 79 insertions(+), 1 deletion(-)
+ create mode 100644 Silicon/Apple/AppleSiliconPkg/Drivers/SmbiosInfoDxe/SmbiosInfoDxePlatform.inf
+
+diff --git a/Platform/iMac2021TwoPortPkg/iMac2021TwoPort.dsc b/Platform/iMac2021TwoPortPkg/iMac2021TwoPort.dsc
+index 1e382156bc..b7d13f3c34 100644
+--- a/Platform/iMac2021TwoPortPkg/iMac2021TwoPort.dsc
++++ b/Platform/iMac2021TwoPortPkg/iMac2021TwoPort.dsc
+@@ -55,6 +55,8 @@
+ [Components.common]
+ 
+   iMac2021TwoPortPkg/AcpiTables/DeviceAcpiTables.inf
++  # Project Boot Camp: SMBIOS variant that publishes iMac21,2 identity and All-in-One chassis.
++  AppleSiliconPkg/Drivers/SmbiosInfoDxe/SmbiosInfoDxePlatform.inf
+ 
+   # Built as a standalone application, deliberately NOT packaged into the FV: it is copied
+   # onto the embedded RAMDisk instead. Running it exercises LoadImage/StartImage from a FAT
+diff --git a/Platform/iMac2021TwoPortPkg/iMac2021TwoPort.fdf b/Platform/iMac2021TwoPortPkg/iMac2021TwoPort.fdf
+index 4485c3f738..a41a8d2708 100644
+--- a/Platform/iMac2021TwoPortPkg/iMac2021TwoPort.fdf
++++ b/Platform/iMac2021TwoPortPkg/iMac2021TwoPort.fdf
+@@ -292,7 +292,7 @@ READ_LOCK_STATUS   = TRUE
+   #
+   # SMBIOS Support
+   #
+-  INF AppleSiliconPkg/Drivers/SmbiosInfoDxe/SmbiosInfoDxe.inf
++  INF AppleSiliconPkg/Drivers/SmbiosInfoDxe/SmbiosInfoDxePlatform.inf
+   INF MdeModulePkg/Universal/SmbiosDxe/SmbiosDxe.inf
+ 
+   #
+diff --git a/Silicon/Apple/AppleSiliconPkg/Drivers/SmbiosInfoDxe/SmbiosInfoDxe.c b/Silicon/Apple/AppleSiliconPkg/Drivers/SmbiosInfoDxe/SmbiosInfoDxe.c
+index 360e0a562d..7ab08eed22 100644
+--- a/Silicon/Apple/AppleSiliconPkg/Drivers/SmbiosInfoDxe/SmbiosInfoDxe.c
++++ b/Silicon/Apple/AppleSiliconPkg/Drivers/SmbiosInfoDxe/SmbiosInfoDxe.c
+@@ -696,6 +696,14 @@ VOID SysInfoUpdateSmbiosType1(VOID)
+   // TODO: add ADT commands
+   
+ 
++#ifdef APPLE_SMBIOS_PLATFORM_IDENTITY
++  // Project Boot Camp: publish the platform identity from its PCDs (SmbiosInfoDxePlatform.inf).
++  // String 4 (serial number) intentionally stays "Not Specified".
++  mSysInfoType1Strings[1] = (CHAR8 *)PcdGetPtr (PcdSmbiosSystemModel);
++  mSysInfoType1Strings[2] = (CHAR8 *)PcdGetPtr (PcdSmbiosSystemModelNumber);
++  mSysInfoType1Strings[4] = (CHAR8 *)PcdGetPtr (PcdSmbiosSystemSku);
++  mSysInfoType1Strings[5] = (CHAR8 *)PcdGetPtr (PcdSmbiosSystemFamily);
++#endif
+   LogSmbiosData(
+       (EFI_SMBIOS_TABLE_HEADER *)&mSysInfoType1, mSysInfoType1Strings, NULL);
+ }
+@@ -727,6 +735,10 @@ VOID EnclosureInfoUpdateSmbiosType3(VOID)
+   // Update serial number from ADT
+   // TODO: add ADT info
+ 
++#ifdef APPLE_SMBIOS_CHASSIS_TYPE
++  // Project Boot Camp: platform-selected enclosure type (e.g. 0x0D All in One for iMac).
++  mEnclosureInfoType3.Type = APPLE_SMBIOS_CHASSIS_TYPE;
++#endif
+   LogSmbiosData(
+       (EFI_SMBIOS_TABLE_HEADER *)&mEnclosureInfoType3,
+       mEnclosureInfoType3Strings, NULL);
+diff --git a/Silicon/Apple/AppleSiliconPkg/Drivers/SmbiosInfoDxe/SmbiosInfoDxePlatform.inf b/Silicon/Apple/AppleSiliconPkg/Drivers/SmbiosInfoDxe/SmbiosInfoDxePlatform.inf
+new file mode 100644
+index 0000000000..bc97c0b9f2
+--- /dev/null
++++ b/Silicon/Apple/AppleSiliconPkg/Drivers/SmbiosInfoDxe/SmbiosInfoDxePlatform.inf
+@@ -0,0 +1,64 @@
++## @file
++#  Project Boot Camp: SMBIOS driver variant that publishes the platform identity.
++#
++#  Same source as SmbiosInfoDxe.inf, built with APPLE_SMBIOS_PLATFORM_IDENTITY so the
++#  Type 1 product/version/SKU/family strings come from the platform's PcdSmbiosSystem*
++#  values, and with APPLE_SMBIOS_CHASSIS_TYPE to set the Type 3 enclosure type.
++#  Used only by platforms that opt in (iMac2021TwoPortPkg). SmbiosInfoDxe.inf is left
++#  unchanged so other platforms (J313) build byte-identically. The serial number stays
++#  "Not Specified" on purpose.
++##
++
++[Defines]
++  INF_VERSION                    = 0x00010005
++  BASE_NAME                      = SmBiosTableDxePlatform
++  FILE_GUID                      = 8f3c2a51-6d0e-4b7a-9c55-1e2f7a90b4d3
++  MODULE_TYPE                    = DXE_DRIVER
++  VERSION_STRING                 = 1.0
++  ENTRY_POINT                    = SmBiosTableDxeInitialize
++
++[Sources.common]
++  SmbiosInfoDxe.c
++
++[Pcd]
++  gArmTokenSpaceGuid.PcdSystemMemoryBase
++  gArmTokenSpaceGuid.PcdSystemMemorySize
++  gAppleSiliconPkgTokenSpaceGuid.PcdCoreCount
++  gAppleSiliconPkgTokenSpaceGuid.PcdSmbiosSystemModel
++  gAppleSiliconPkgTokenSpaceGuid.PcdSmbiosSystemModelNumber
++  gAppleSiliconPkgTokenSpaceGuid.PcdSmbiosSystemFamily
++  gAppleSiliconPkgTokenSpaceGuid.PcdSmbiosSystemSku
++
++[Packages]
++  ArmPkg/ArmPkg.dec
++  ArmPlatformPkg/ArmPlatformPkg.dec
++  MdePkg/MdePkg.dec
++  EmbeddedPkg/EmbeddedPkg.dec
++  MdeModulePkg/MdeModulePkg.dec
++  T600XFamilyPkg/T600XFamilyPkg.dec
++  PcBdsPkg/PcBdsPkg.dec
++  AppleSiliconPkg/AppleSiliconPkg.dec
++
++[LibraryClasses]
++  BaseLib
++  ReportStatusCodeLib
++  UefiLib
++  MuUefiVersionLib
++  UefiBootServicesTableLib
++  UefiDriverEntryPoint
++  BaseMemoryLib
++  DebugLib
++  CompilerIntrinsicsLib
++  AppleDTLib
++  PcdLib
++
++[Protocols]
++  gEfiSmbiosProtocolGuid
++
++[Depex]
++  gEfiSmbiosProtocolGuid
++
++[BuildOptions.AARCH64]
++  GCC:*_*_*_CC_FLAGS = -Wno-missing-brace -Wno-error
++  # 0x0D = SMBIOS "All in One" enclosure (iMac).
++  *_*_*_CC_FLAGS = -DAPPLE_SMBIOS_PLATFORM_IDENTITY -DAPPLE_SMBIOS_CHASSIS_TYPE=0x0D

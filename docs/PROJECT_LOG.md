@@ -167,3 +167,12 @@ Five parallel research agents launched:
   from a real m1n1 boot on J457**. Standalone launch must refuse until captured.
 - **Correction:** EXISTING_PROJECT_AUDIT/COMPONENT_REUSE_PLAN listed the DCP `J313AP` gate and hard-coded ESP LBA/GUID
   as J457 work. Both exist only on upstream `main`, not at our pinned tag. Docs corrected.
+
+### M1 increment 1: J457 Mu platform package compiles
+- Owner approved ("Yes, start it"). Branch `bootcamp/j457` in mu: `799b1f71` (rename-only clone), `02f73772` (J457 values,
+  new iMacFamilyPkg). Purely additive (14 new files, 0 modified).
+- J457 FD built in the container (exit 0, `J457IMAC2021TWOPORT_EFI.fd`, sha256 6cbb6bda…). `iasl -d` confirms OEM J457,
+  COM0 IRQ 605, XHC1 IRQ 857, no APPL0001.
+- J313 regression gate: full release rebuild, SHA256SUMS byte-identical to M0 (also proves reproducible builds).
+- Disk: dipped to 20 GB free during builds. Docker cache pruned + fstrim → 29 GB free; colima stopped.
+- Not bootable on J457 yet: guest layout values are provisional J313 copies pending an on-device capture.

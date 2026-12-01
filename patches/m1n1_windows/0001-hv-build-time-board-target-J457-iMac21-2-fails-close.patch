@@ -1,0 +1,388 @@
+From 6a55d3791ae6d017c2032f7563606e75db4eb4d4 Mon Sep 17 00:00:00 2001
+From: Project Boot Camp <bootcamp@localhost>
+Date: Mon, 30 Nov 2026 21:36:03 -0500
+Subject: [PATCH] hv: build-time board target; J457 (iMac21,2) fails closed
+ until captured
+
+- make PLATFORM=j457 defines HV_PLATFORM_J457 and links hv_launch_golden_j457.o;
+  unset/j313 is unchanged (J313 artifacts byte-identical), other values rejected.
+- HV_LAUNCH_TARGET replaces the HV_J313_TARGET literal in the launch-state and
+  descriptor checks; it expands to HV_J313_TARGET by default.
+- J457 golden contract is UNCAPTURED: init zeroes its output and returns false, so
+  standalone stops at PRE_HV_INIT reason=golden instead of using guessed values.
+- J457 builds check the ADT root target-type == "J457" before the golden
+  (reason=board), so a J457 image refuses to run on another board.
+- Host tests: hv_board_target_test, hv_launch_golden_j457_test,
+  hv_launch_target_j457_test (47/47 pass).
+---
+ Makefile                           | 10 +++++++
+ src/hv_autonomous_runtime.c        | 22 +++++++++++++++-
+ src/hv_board_target.h              | 34 ++++++++++++++++++++++++
+ src/hv_launch_golden_j457.c        | 24 +++++++++++++++++
+ src/hv_launch_golden_j457.h        | 24 +++++++++++++++++
+ src/hv_launch_j313.c               |  4 +--
+ src/hv_launch_j313.h               |  9 +++++++
+ tests/hv_board_target_test.c       | 23 ++++++++++++++++
+ tests/hv_launch_golden_j457_test.c | 28 ++++++++++++++++++++
+ tests/hv_launch_target_j457_test.c | 42 ++++++++++++++++++++++++++++++
+ tests/run_host_tests.sh            | 12 +++++++++
+ 11 files changed, 229 insertions(+), 3 deletions(-)
+ create mode 100644 src/hv_board_target.h
+ create mode 100644 src/hv_launch_golden_j457.c
+ create mode 100644 src/hv_launch_golden_j457.h
+ create mode 100644 tests/hv_board_target_test.c
+ create mode 100644 tests/hv_launch_golden_j457_test.c
+ create mode 100644 tests/hv_launch_target_j457_test.c
+
+diff --git a/Makefile b/Makefile
+index 47ca58d2..d0971104 100644
+--- a/Makefile
++++ b/Makefile
+@@ -190,6 +190,16 @@ FP_OBJECTS := \
+ 	math/powf.o \
+ 	math/powf_data.o
+ 
++# Project Boot Camp: board selection. Unset or j313 builds upstream J313 unchanged.
++PLATFORM ?= j313
++ifeq ($(PLATFORM),j457)
++BASE_CFLAGS += -DHV_PLATFORM_J457
++CFLAGS += -DHV_PLATFORM_J457
++OBJECTS += hv_launch_golden_j457.o
++else ifneq ($(PLATFORM),j313)
++$(error unsupported PLATFORM=$(PLATFORM) (expected j313 or j457))
++endif
++
+ BUILD_OBJS := $(patsubst %,build/%,$(OBJECTS))
+ BUILD_FP_OBJS := $(patsubst %,build/%,$(FP_OBJECTS))
+ BUILD_ALL_OBJS := $(BUILD_OBJS) $(BUILD_FP_OBJS)
+diff --git a/src/hv_autonomous_runtime.c b/src/hv_autonomous_runtime.c
+index 83a29ba7..53d2f8f5 100644
+--- a/src/hv_autonomous_runtime.c
++++ b/src/hv_autonomous_runtime.c
+@@ -9,7 +9,14 @@
+ #include "heapblock.h"
+ #include "hv.h"
+ #include "hv_assisted_layout.h"
++#ifdef HV_PLATFORM_J457
++#include "hv_board_target.h"
++#include "hv_launch_golden_j457.h"
++#define HV_LAUNCH_GOLDEN_INIT hv_launch_golden_j457_init
++#else
+ #include "hv_launch_golden_j313.h"
++#define HV_LAUNCH_GOLDEN_INIT hv_launch_golden_j313_init
++#endif
+ #include "hv_launch_j313.h"
+ #include "hv_launch_preflight.h"
+ #include "hv_autonomous_layout.generated.h"
+@@ -367,6 +374,19 @@ static bool runtime_stage(enum hv_autonomous_stage stage,
+                    layout->ram_end, cur_boot_args.phys_base + cur_boot_args.mem_size,
+                    runtime->ram_end, runtime->ram_end - layout->phys_base);
+             iodev_console_kick();
++#ifdef HV_PLATFORM_J457
++            {
++                /* Project Boot Camp: refuse to run a J457 image on any other board. */
++                u32 target_len = 0;
++                const char *target = adt_getprop(adt, 0, "target-type", &target_len);
++
++                if (!hv_board_target_matches(target, target_len, "J457")) {
++                    printf("PREFLIGHT FAIL checkpoint=PRE_HV_INIT reason=board expected=J457\n");
++                    iodev_console_kick();
++                    return false;
++                }
++            }
++#endif
+             printf("PREFLIGHT INIT step=golden begin\n");
+             iodev_console_kick();
+             /* Some J313 ADTs do not publish the SPI-HID child.  Only require
+@@ -375,7 +395,7 @@ static bool runtime_stage(enum hv_autonomous_stage stage,
+              * will omit the route and POST_HV_INIT will reject the mismatch. */
+             bool apple_input_declared =
+                 adt_path_offset(adt, "/arm-io/spi3/ipd") >= 0;
+-            if (!hv_launch_golden_j313_init(runtime->golden,
++            if (!HV_LAUNCH_GOLDEN_INIT(runtime->golden,
+                                             apple_input_declared)) {
+                 printf("PREFLIGHT FAIL checkpoint=PRE_HV_INIT reason=golden\n");
+                 iodev_console_kick();
+diff --git a/src/hv_board_target.h b/src/hv_board_target.h
+new file mode 100644
+index 00000000..79069641
+--- /dev/null
++++ b/src/hv_board_target.h
+@@ -0,0 +1,34 @@
++/* SPDX-License-Identifier: MIT */
++
++#ifndef HV_BOARD_TARGET_H
++#define HV_BOARD_TARGET_H
++
++/* Project Boot Camp: board identity check for non-J313 builds.
++ *
++ * Upstream identifies the board only through the compiled-in launch contract and never
++ * compares it with the hardware. A J457 (iMac21,2) build therefore checks the ADT root
++ * "target-type" property before entering the guest, so an image built for one board
++ * refuses to run on another. Header-only: no code is emitted unless a caller uses it,
++ * which keeps J313 builds byte-identical. */
++
++/* Deliberately include-free (plain _Bool/unsigned int) so the same header compiles in
++ * freestanding m1n1 and in hosted unit tests, where m1n1's types.h clashes with libc. */
++
++/* True when an ADT "target-type" property value (as returned by adt_getprop, with its
++ * byte length including the terminating NUL) is exactly `expected`. */
++static inline _Bool hv_board_target_matches(const char *value, unsigned int len,
++                                            const char *expected)
++{
++    unsigned int i;
++
++    if (!value || !expected)
++        return 0;
++    for (i = 0; expected[i]; i++) {
++        if (i >= len || value[i] != expected[i])
++            return 0;
++    }
++    /* Property must end right here: either exactly len bytes or a NUL terminator. */
++    return i == len || value[i] == '\0';
++}
++
++#endif
+diff --git a/src/hv_launch_golden_j457.c b/src/hv_launch_golden_j457.c
+new file mode 100644
+index 00000000..fc4b7a1d
+--- /dev/null
++++ b/src/hv_launch_golden_j457.c
+@@ -0,0 +1,24 @@
++/* SPDX-License-Identifier: MIT */
++
++#include "hv_launch_golden_j457.h"
++
++#include "string.h"
++
++/* UNCAPTURED (Project Boot Camp increment 3). See hv_launch_golden_j457.h.
++ *
++ * Deliberately no placeholder numbers: a golden built from J313 values would make the
++ * preflight compare J457 hardware against a MacBook Air and either fail obscurely or,
++ * worse, pass on coincidental matches. Returning false keeps the standalone path closed
++ * until the J457 contract is captured with the m1n1 proxy (Phase B capture). */
++bool hv_launch_golden_j457_init(
++    struct hv_contract_snapshot out[HV_LAUNCH_PREFLIGHT_BLOCKING_CHECKPOINTS],
++    bool apple_input_declared)
++{
++    (void)apple_input_declared; /* J457 has no SPI keyboard/trackpad. */
++    if (out)
++        memset(out, 0, sizeof(out[0]) * HV_LAUNCH_PREFLIGHT_BLOCKING_CHECKPOINTS);
++#if HV_LAUNCH_GOLDEN_J457_CAPTURED
++#error "captured J457 golden values must be added before enabling HV_LAUNCH_GOLDEN_J457_CAPTURED"
++#endif
++    return false;
++}
+diff --git a/src/hv_launch_golden_j457.h b/src/hv_launch_golden_j457.h
+new file mode 100644
+index 00000000..b8652cbc
+--- /dev/null
++++ b/src/hv_launch_golden_j457.h
+@@ -0,0 +1,24 @@
++/* SPDX-License-Identifier: MIT */
++
++#ifndef HV_LAUNCH_GOLDEN_J457_H
++#define HV_LAUNCH_GOLDEN_J457_H
++
++#include "hv_launch_preflight.h"
++
++/* Project Boot Camp: J457 (iMac21,2) golden launch contract.
++ *
++ * The J313 golden (hv_launch_golden_j313.c) holds values captured from a clean assisted
++ * launch on a real MacBook Air: exact guest RAM size, guest entry (firmware base) and
++ * boot-args address. On J457 those depend on the boot stub's iBoot and can only be
++ * captured from a real m1n1 boot on the iMac (see research/J457_HYPERVISOR_DELTA.md §4).
++ *
++ * Until that capture exists, this contract is UNCAPTURED and fails closed: init returns
++ * false, so standalone launch stops at PRE_HV_INIT with reason=golden instead of entering
++ * the guest with guessed values. */
++#define HV_LAUNCH_GOLDEN_J457_CAPTURED 0
++
++bool hv_launch_golden_j457_init(
++    struct hv_contract_snapshot out[HV_LAUNCH_PREFLIGHT_BLOCKING_CHECKPOINTS],
++    bool apple_input_declared);
++
++#endif
+diff --git a/src/hv_launch_j313.c b/src/hv_launch_j313.c
+index 5fb179d3..9f81cc3d 100644
+--- a/src/hv_launch_j313.c
++++ b/src/hv_launch_j313.c
+@@ -146,7 +146,7 @@ static struct hv_launch_j313_host_state staged;
+ bool hv_launch_j313_set_base_state(const struct hv_launch_j313_host_state *state)
+ {
+     observed_valid = false;
+-    if (!state || state->identity.target != HV_J313_TARGET ||
++    if (!state || state->identity.target != HV_LAUNCH_TARGET ||
+         state->identity.schema_revision != HV_J313_SCHEMA_REVISION || !state->cpu_count ||
+         state->cpu_count > HV_CONTRACT_MAX_CPUS || state->region_count > HV_CONTRACT_MAX_REGIONS ||
+         state->mapping_count > HV_CONTRACT_MAX_MAPPINGS ||
+@@ -160,7 +160,7 @@ bool hv_launch_j313_set_base_state(const struct hv_launch_j313_host_state *state
+ 
+ bool hv_launch_j313_publish_descriptor(const struct hv_launch_j313_descriptor *descriptor)
+ {
+-    if (!descriptor || descriptor->identity.target != HV_J313_TARGET ||
++    if (!descriptor || descriptor->identity.target != HV_LAUNCH_TARGET ||
+         descriptor->identity.schema_revision != HV_J313_SCHEMA_REVISION || !descriptor->cpu_count ||
+         descriptor->cpu_count > HV_CONTRACT_MAX_CPUS ||
+         descriptor->region_count > HV_CONTRACT_MAX_REGIONS)
+diff --git a/src/hv_launch_j313.h b/src/hv_launch_j313.h
+index bf0ae140..e48a504b 100644
+--- a/src/hv_launch_j313.h
++++ b/src/hv_launch_j313.h
+@@ -9,6 +9,15 @@
+ #define HV_J313_TARGET          0x3331334aU /* J313 */
+ #define HV_J313_SCHEMA_REVISION 1
+ 
++/* Project Boot Camp: board selected at build time (make PLATFORM=j457 defines
++ * HV_PLATFORM_J457). The J313 default expands to the same constant as before. */
++#define HV_J457_TARGET          0x3735344aU /* J457 (iMac21,2) */
++#ifdef HV_PLATFORM_J457
++#define HV_LAUNCH_TARGET HV_J457_TARGET
++#else
++#define HV_LAUNCH_TARGET HV_J313_TARGET
++#endif
++
+ #define HV_J313_HACR_REQUIRED_MASK                                                                 \
+     ((1ULL << 14) | (1ULL << 16) | (1ULL << 48) | (1ULL << 49) | (1ULL << 50) | (1ULL << 52) |     \
+      (1ULL << 56) | (1ULL << 57))
+diff --git a/tests/hv_board_target_test.c b/tests/hv_board_target_test.c
+new file mode 100644
+index 00000000..7e4ddba8
+--- /dev/null
++++ b/tests/hv_board_target_test.c
+@@ -0,0 +1,23 @@
++#include <assert.h>
++#include <stdio.h>
++
++#include "../src/hv_board_target.h"
++
++int main(void)
++{
++    /* adt_getprop length includes the terminating NUL. */
++    assert(hv_board_target_matches("J457", 5, "J457"));
++    /* Tolerate an exact-length property without a NUL. */
++    assert(hv_board_target_matches("J457", 4, "J457"));
++
++    assert(!hv_board_target_matches("J313", 5, "J457"));
++    assert(!hv_board_target_matches("J456", 5, "J457"));      /* four-port iMac */
++    assert(!hv_board_target_matches("J4570", 6, "J457"));     /* longer string */
++    assert(!hv_board_target_matches("J45", 4, "J457"));       /* shorter string */
++    assert(!hv_board_target_matches("J457", 3, "J457"));      /* truncated property */
++    assert(!hv_board_target_matches(NULL, 0, "J457"));
++    assert(!hv_board_target_matches("J457", 5, NULL));
++
++    printf("hv_board_target_test: ok\n");
++    return 0;
++}
+diff --git a/tests/hv_launch_golden_j457_test.c b/tests/hv_launch_golden_j457_test.c
+new file mode 100644
+index 00000000..bb60a8ba
+--- /dev/null
++++ b/tests/hv_launch_golden_j457_test.c
+@@ -0,0 +1,28 @@
++#include <assert.h>
++#include <stdio.h>
++#include <string.h>
++
++#include "../src/hv_launch_golden_j457.h"
++
++int main(void)
++{
++    struct hv_contract_snapshot golden[HV_LAUNCH_PREFLIGHT_BLOCKING_CHECKPOINTS];
++
++    /* Uncaptured J457 golden must fail closed, with and without the input flag. */
++    assert(HV_LAUNCH_GOLDEN_J457_CAPTURED == 0);
++    memset(golden, 0xa5, sizeof(golden));
++    assert(!hv_launch_golden_j457_init(golden, false));
++    assert(!hv_launch_golden_j457_init(golden, true));
++
++    /* No stale or guessed values may leak out of a failed init. */
++    for (unsigned int i = 0; i < HV_LAUNCH_PREFLIGHT_BLOCKING_CHECKPOINTS; i++) {
++        assert(golden[i].boot.guest_entry == 0);
++        assert(golden[i].boot.args[0] == 0);
++        assert(golden[i].cpu_count == 0);
++        assert(golden[i].irq_route_count == 0);
++    }
++    assert(!hv_launch_golden_j457_init(NULL, false));
++
++    printf("hv_launch_golden_j457_test: ok\n");
++    return 0;
++}
+diff --git a/tests/hv_launch_target_j457_test.c b/tests/hv_launch_target_j457_test.c
+new file mode 100644
+index 00000000..0919dad1
+--- /dev/null
++++ b/tests/hv_launch_target_j457_test.c
+@@ -0,0 +1,42 @@
++#include <assert.h>
++#include <stdio.h>
++#include <string.h>
++
++#include "../src/hv_launch_j313.h"
++
++/* Built with -DHV_PLATFORM_J457: the compiled launch target must be J457 and a J313
++ * contract must be rejected (and vice versa for the default J313 build, covered by
++ * hv_launch_j313_test). */
++
++static struct hv_launch_j313_host_state state;
++static struct hv_launch_j313_descriptor descriptor;
++
++int main(void)
++{
++#ifndef HV_PLATFORM_J457
++#error "hv_launch_target_j457_test must be built with -DHV_PLATFORM_J457"
++#endif
++    assert(HV_J457_TARGET == 0x3735344aU); /* "J457" little-endian */
++    assert(HV_LAUNCH_TARGET == HV_J457_TARGET);
++
++    memset(&state, 0, sizeof(state));
++    state.identity.schema_revision = HV_J313_SCHEMA_REVISION;
++    state.cpu_count = 1;
++
++    state.identity.target = HV_J313_TARGET;
++    assert(!hv_launch_j313_set_base_state(&state));
++    state.identity.target = HV_J457_TARGET;
++    assert(hv_launch_j313_set_base_state(&state));
++
++    memset(&descriptor, 0, sizeof(descriptor));
++    descriptor.identity.schema_revision = HV_J313_SCHEMA_REVISION;
++    descriptor.cpu_count = 1;
++
++    descriptor.identity.target = HV_J313_TARGET;
++    assert(!hv_launch_j313_publish_descriptor(&descriptor));
++    descriptor.identity.target = HV_J457_TARGET;
++    assert(hv_launch_j313_publish_descriptor(&descriptor));
++
++    printf("hv_launch_target_j457_test: ok\n");
++    return 0;
++}
+diff --git a/tests/run_host_tests.sh b/tests/run_host_tests.sh
+index 53360f05..ea67bef9 100755
+--- a/tests/run_host_tests.sh
++++ b/tests/run_host_tests.sh
+@@ -34,6 +34,9 @@ hv_launch_transport_test
+ hv_launch_snapshot_test
+ hv_launch_preflight_test
+ hv_launch_golden_j313_test
++hv_launch_golden_j457_test
++hv_launch_target_j457_test
++hv_board_target_test
+ hv_nvme_queue_test
+ hv_nvme_fast_path_test
+ hv_fiq_fast_path_test
+@@ -152,6 +155,15 @@ for name in "$@"; do
+         hv_launch_golden_j313_test)
+             sources="$sources src/hv_launch_golden_j313.c src/hv_launch_contract.c"
+             ;;
++        hv_launch_golden_j457_test)
++            sources="$sources src/hv_launch_golden_j457.c"
++            ;;
++        hv_launch_target_j457_test)
++            definitions="-DHV_PLATFORM_J457 -DHV_LAUNCH_J313_HOST_TEST -DHV_IRQ_ROUTES_HOST_TEST"
++            sources="$sources src/hv_launch_j313.c src/hv_launch_snapshot.c src/hv_launch_contract.c src/hv_irq_routes.c"
++            ;;
++        hv_board_target_test)
++            ;;
+         hv_nvme_queue_test)
+             definitions="-DVNVME_HOST_TEST"
+             sources="$sources src/hv_nvme_queue.c"

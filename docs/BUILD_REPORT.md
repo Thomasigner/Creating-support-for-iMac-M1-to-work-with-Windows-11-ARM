@@ -7,7 +7,8 @@
 | **M0: upstream baseline** | paulsmir/windows-on-m1 tag `j313-8core-native-input-v1`, **MacBook Air M1 (J313)**, release profile (`--display physical --debug off`) | **Built successfully on this iMac**, 44/44 host tests pass, artifacts verified | 2026-11-30 |
 | **M1 / increment 1: J457 Mu platform package** | iMac21,2 Project Mu firmware only (`iMac2021TwoPortPkg` + `iMacFamilyPkg`) | **Compiles**; DSDT verified by disassembly; J313 artifacts byte-identical to M0 | 2026-11-30 |
 | **M1 / increment 2: build-tooling platform switch** | `build-standalone.sh --platform j313\|j457` | **Full J457 release pipeline builds** (`dist/j457/release`, manifest validated); J313 byte-identical to M0; 37/37 tooling tests | 2026-11-30 |
-| M1 / increment 3: hypervisor J457 target abstraction | m1n1 | Not started | — |
+| **M1 / increment 3: hypervisor J457 target** | m1n1 `make PLATFORM=j457` | **J457 m1n1 builds** with its own launch target, ADT board check and fail-closed golden; 47/47 host tests; J313 code byte-identical (proved with pinned version tag) | 2026-11-30 |
+| M1 / next: J457 launch capture (needs the iMac booted into m1n1) | iMac21,2 | Not started: owner action required | — |
 
 > **The M0 artifacts are for J313 (MacBook Air), not this iMac.** They prove the toolchain and pins work. They must not be
 > installed on the iMac (their own launch preflight checks the J313 identity, RAM size and ADT digest, and would refuse anyway).
@@ -151,6 +152,41 @@ original script for 6 profiles (no usage output); result 12/12 identical.
 **Not bootable, by design:** `m1n1-stage0.bin`, `m1n1-stage1.bin` and `m1n1.macho` in `dist/j457` are **byte-identical to
 J313's**. m1n1 is still J313-targeted (identity, golden launch contract), and the layout is a provisional J313 copy.
 Manifests: [build-output/m1-inc2-j457-provisional/](../build-output/m1-inc2-j457-provisional/).
+
+## M1 / increment 3: hypervisor J457 target
+
+| Item | Value |
+|---|---|
+| m1n1 branch | `bootcamp/j457` `6a55d379` (base `9cd80ac6`) → [patches/m1n1_windows/0001](../patches/m1n1_windows/) |
+| Root | `643ef8ff` (passes `PLATFORM=j457` to all three m1n1 builds; m1n1 gitlink bump) → [patches/windows-on-m1/0003](../patches/windows-on-m1/) |
+| Design | [research/J457_HYPERVISOR_DELTA.md](../research/J457_HYPERVISOR_DELTA.md) §6 H2+H3 |
+
+**Changes (m1n1):**
+- `make PLATFORM=j457` → `-DHV_PLATFORM_J457` + links `hv_launch_golden_j457.o`. Unset/`j313` unchanged. Other values
+  rejected (`unsupported PLATFORM=bogus`).
+- `HV_LAUNCH_TARGET` (defaults to `HV_J313_TARGET`) replaces the J313 literal in the launch-state and descriptor checks.
+  `HV_J457_TARGET = 0x3735344a` ("J457").
+- **J457 golden contract is UNCAPTURED and fails closed:** `hv_launch_golden_j457_init` zeroes its output and returns false,
+  so standalone launch stops at `PREFLIGHT FAIL checkpoint=PRE_HV_INIT reason=golden`. No guessed numbers.
+- **New board check (J457 builds only):** VALIDATE stage reads ADT root `target-type` and refuses unless it is exactly
+  `J457` (`reason=board expected=J457`). Upstream never compared the board with the hardware.
+- New host tests: `hv_board_target_test`, `hv_launch_golden_j457_test`, `hv_launch_target_j457_test`.
+
+**Verification:**
+
+| Gate | Result |
+|---|---|
+| m1n1 host tests | **47/47** (44 upstream + 3 new) |
+| Python tooling tests | all OK (incl. j457 make-line `PLATFORM=j457` assertions) |
+| J313 dry-run vs **original upstream** script (6 profiles × native/container) | 12/12 identical |
+| `make PLATFORM=j457 RELEASE=1` | exit 0; warnings identical to the J313 M0 build (none from touched files) |
+| Full `--release --platform j457` | exit 0; 5/5 SHA256SUMS; "validated j457 release artifacts"; m1n1 binaries now **differ** from J313; board-check string present in J457 stage1, absent in J313 |
+| **J313 byte-identity** | Normal build: m1n1 binaries differed from M0. **Root-caused:** m1n1 embeds `git describe` via `version.sh` → `build_tag.h`. Controlled experiment (stage1 at `9cd80ac6` vs `bootcamp/j457`): **16 differing bytes = the 8-char tag, twice**. Rebuild with `M1N1_VERSION_TAG=9cd80ac6`: **all 5 J313 artifacts byte-identical to M0, including boot.bin**. Increment 3 changed no J313 code |
+
+**Lesson recorded:** the increment-1/2 "byte-identical" results held only because the m1n1 commit had not moved. Any gate
+that compares builds across m1n1 commits must pin `M1N1_VERSION_TAG`; production builds keep the true tag.
+
+**Still not bootable on J457, by design:** golden contract uncaptured; guest layout provisional (J313 values).
 
 ## What M0 does and does not prove
 

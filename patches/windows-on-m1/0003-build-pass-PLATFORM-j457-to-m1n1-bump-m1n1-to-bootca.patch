@@ -1,0 +1,114 @@
+From 643ef8ff6acf35dbda9763b9309188e20d48a71b Mon Sep 17 00:00:00 2001
+From: Project Boot Camp <bootcamp@localhost>
+Date: Mon, 30 Nov 2026 21:36:03 -0500
+Subject: [PATCH] build: pass PLATFORM=j457 to m1n1; bump m1n1 to bootcamp/j457
+
+J457 builds now compile m1n1 with the J457 launch target and fail-closed golden.
+J313 dry-run output is byte-identical to the original upstream script (12/12).
+---
+ m1n1_windows                |  2 +-
+ scripts/build-standalone.sh | 20 +++++++++++---------
+ tests/test_bootcamp_j457.py |  5 +++++
+ 3 files changed, 17 insertions(+), 10 deletions(-)
+
+diff --git a/m1n1_windows b/m1n1_windows
+index 9cd80ac65..6a55d3791 160000
+--- a/m1n1_windows
++++ b/m1n1_windows
+@@ -1 +1 @@
+-Subproject commit 9cd80ac652ac404e92ae279deeaec8c629d7d184
++Subproject commit 6a55d3791ae6d017c2032f7563606e75db4eb4d4
+diff --git a/scripts/build-standalone.sh b/scripts/build-standalone.sh
+index 060b6951a..2b2a6d458 100755
+--- a/scripts/build-standalone.sh
++++ b/scripts/build-standalone.sh
+@@ -64,6 +64,7 @@ case "$PLATFORM_ID" in
+         LAYOUT_JSON=config/j313-guest-layout.json
+         PLATFORM_FLAG=
+         APPLE_INPUT_AML_ARGS=
++        M1N1_PLATFORM_MAKE=
+         ;;
+     j457)
+         MU_PKG=iMac2021TwoPortPkg
+@@ -73,6 +74,7 @@ case "$PLATFORM_ID" in
+         LAYOUT_JSON=config/j457-guest-layout.json
+         PLATFORM_FLAG=" --platform j457"
+         APPLE_INPUT_AML_ARGS=--expect-absent
++        M1N1_PLATFORM_MAKE=PLATFORM=j457
+         ;;
+     *) usage ;;
+ esac
+@@ -225,14 +227,14 @@ $MU_PYTHON_SELECTED -m venv .build/mu-venv
+ mkdir -p dist/$PLATFORM_ID/$ARTIFACT_PROFILE
+ create temporary sibling for dist/$PLATFORM_ID/$ARTIFACT_PROFILE
+ make -C m1n1_windows clean
+-make -C m1n1_windows -j$JOBS ${M1N1_RELEASE:+RELEASE=1} $M1N1_DIAG EXTRA_CFLAGS=-DM1N1_STAGE0
++make -C m1n1_windows -j$JOBS ${M1N1_RELEASE:+RELEASE=1} $M1N1_DIAG ${M1N1_PLATFORM_MAKE:+$M1N1_PLATFORM_MAKE }EXTRA_CFLAGS=-DM1N1_STAGE0
+ copy m1n1_windows/build/m1n1.bin to dist/$PLATFORM_ID/$ARTIFACT_PROFILE/m1n1-stage0.bin
+ make -C m1n1_windows clean
+-make -C m1n1_windows -j$JOBS ${M1N1_RELEASE:+RELEASE=1} $M1N1_DIAG EXTRA_CFLAGS=-DM1N1_STAGE1
++make -C m1n1_windows -j$JOBS ${M1N1_RELEASE:+RELEASE=1} $M1N1_DIAG ${M1N1_PLATFORM_MAKE:+$M1N1_PLATFORM_MAKE }EXTRA_CFLAGS=-DM1N1_STAGE1
+ copy m1n1_windows/build/m1n1.bin to dist/$PLATFORM_ID/$ARTIFACT_PROFILE/m1n1-stage1.bin
+ make -C m1n1_windows clean
+ build plain chainload m1n1.macho
+-make -C m1n1_windows -j$JOBS ${M1N1_RELEASE:+RELEASE=1} $M1N1_DIAG
++make -C m1n1_windows -j$JOBS ${M1N1_RELEASE:+RELEASE=1} $M1N1_DIAG${M1N1_PLATFORM_MAKE:+ $M1N1_PLATFORM_MAKE}
+ copy plain m1n1.macho to dist/$PLATFORM_ID/$ARTIFACT_PROFILE/m1n1.macho
+ python3 tools/generate_guest_layout.py --check$PLATFORM_FLAG
+ python3 tools/pack_boot.py --stage0-m1n1 dist/$PLATFORM_ID/$ARTIFACT_PROFILE/m1n1-stage0.bin --stage1-m1n1 dist/$PLATFORM_ID/$ARTIFACT_PROFILE/m1n1-stage1.bin --firmware mu/Build/${MU_PLATFORM_NAME}-AARCH64/${BUILD_TARGET}_CLANGPDB/FV/$MU_FD_NAME --layout $LAYOUT_JSON --output dist/$PLATFORM_ID/$ARTIFACT_PROFILE/boot.bin --display $DISPLAY --debug $DEBUG --source-commit <m1n1-source-commit> --compiler <compiler-identity>
+@@ -311,17 +313,17 @@ trap cleanup_staging EXIT HUP INT TERM
+     cd "$ROOT/m1n1_windows"
+     make clean
+     if [ -n "$M1N1_RELEASE" ]; then
+-        make -j"$JOBS" RELEASE=1 EXTRA_CFLAGS=-DM1N1_STAGE0
++        make -j"$JOBS" $M1N1_PLATFORM_MAKE RELEASE=1 EXTRA_CFLAGS=-DM1N1_STAGE0
+     else
+-        make -j"$JOBS" $M1N1_DIAG EXTRA_CFLAGS=-DM1N1_STAGE0
++        make -j"$JOBS" $M1N1_PLATFORM_MAKE $M1N1_DIAG EXTRA_CFLAGS=-DM1N1_STAGE0
+     fi
+     cp build/m1n1.bin "$DIST/m1n1-stage0.bin"
+ 
+     make clean
+     if [ -n "$M1N1_RELEASE" ]; then
+-        make -j"$JOBS" RELEASE=1 EXTRA_CFLAGS=-DM1N1_STAGE1
++        make -j"$JOBS" $M1N1_PLATFORM_MAKE RELEASE=1 EXTRA_CFLAGS=-DM1N1_STAGE1
+     else
+-        make -j"$JOBS" $M1N1_DIAG EXTRA_CFLAGS=-DM1N1_STAGE1
++        make -j"$JOBS" $M1N1_PLATFORM_MAKE $M1N1_DIAG EXTRA_CFLAGS=-DM1N1_STAGE1
+     fi
+     cp build/m1n1.bin "$DIST/m1n1-stage1.bin"
+ 
+@@ -330,9 +332,9 @@ trap cleanup_staging EXIT HUP INT TERM
+     # binary compiled with M1N1_STAGE1 semantics.
+     make clean
+     if [ -n "$M1N1_RELEASE" ]; then
+-        make -j"$JOBS" RELEASE=1
++        make -j"$JOBS" $M1N1_PLATFORM_MAKE RELEASE=1
+     else
+-        make -j"$JOBS" $M1N1_DIAG
++        make -j"$JOBS" $M1N1_PLATFORM_MAKE $M1N1_DIAG
+     fi
+     cp build/m1n1.macho "$DIST/m1n1.macho"
+     ./tests/run_host_tests.sh
+diff --git a/tests/test_bootcamp_j457.py b/tests/test_bootcamp_j457.py
+index 12dba6896..dc8c99b5f 100644
+--- a/tests/test_bootcamp_j457.py
++++ b/tests/test_bootcamp_j457.py
+@@ -37,12 +37,17 @@ class J457PlatformSwitchTests(unittest.TestCase):
+         self.assertIn("--profile release --platform j457", out)
+         self.assertNotIn("MacBookAirMid2020", out)
+         self.assertNotIn("dist/j313", out)
++        make_lines = [line for line in out.splitlines() if line.startswith("make -C m1n1_windows -j")]
++        self.assertEqual(len(make_lines), 3)
++        for line in make_lines:
++            self.assertIn("PLATFORM=j457", line)
+ 
+     def test_default_platform_is_still_j313(self):
+         out = dry_run().stdout
+         self.assertIn("Platform/MacBookAirMid2020Pkg/PlatformBuild.py", out)
+         self.assertIn("dist/j313/release/boot.bin", out)
+         self.assertNotIn("--platform", out)
++        self.assertNotIn("PLATFORM=", out)
+ 
+     def test_unknown_platform_is_rejected(self):
+         result = dry_run("--platform", "j999")

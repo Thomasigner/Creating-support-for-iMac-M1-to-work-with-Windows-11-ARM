@@ -196,3 +196,24 @@ Five parallel research agents launched:
   patterns live in the git-ignored `.privacy-patterns`. A first draft embedded identifier fragments in the published script.
   That was caught before writing and redesigned. Tested: planted leak fails; all 37 tracked files pass.
 - Rule from now on: `scripts/privacy-scan.sh && git commit …` (the scan gates the commit).
+
+### Owner: "proceed with everything for now automatically as I will be away from the computer" (2026-11-30)
+- Interpreted within the standing safety limits: software/build/docs only. No boot-stub install, partitioning, SSD,
+  firmware, NVRAM or boot-policy changes. Everything committed and pushed.
+
+### M1 increment 3: hypervisor J457 target
+- m1n1 `bootcamp/j457` `6a55d379`: `make PLATFORM=j457`, `HV_LAUNCH_TARGET`, fail-closed J457 golden, J457-only ADT
+  `target-type` board check, 3 host tests. Root `643ef8ff` passes `PLATFORM=j457` and bumps the m1n1 gitlink.
+- Own mistake fixed: first `hv_board_target.h` included m1n1 `types.h`, which clashed with libc in host tests, then used
+  `false` without includes. Made include-free.
+- **J313 gate initially FAILED** (m1n1 binaries differed from M0). Root cause: `version.sh` embeds `git describe`. Proved
+  with a controlled build: 16 differing bytes = tag only. With `M1N1_VERSION_TAG=9cd80ac6`, all 5 J313 artifacts are
+  byte-identical to M0. Earlier increments' gates were valid only because m1n1 had not moved. Gate method updated.
+- A Bash pre-tool hook flagged the experiment's scratch-dir removal and committed-ref checkouts as destructive. Facts
+  presented; rollback is switching m1n1 back to `bootcamp/j457`.
+
+### Driver inventory (docs/DRIVER_COMPATIBILITY.md)
+- At our pinned tag the only Windows driver source is AppleInput (not applicable to iMac). AppleAns (storage) and AppleAgx
+  (GPU) exist only on upstream `main`/other branches. AppleAns is "native read-only V1, not hardware qualified" and needs a
+  main-only hypervisor ANS broker. **COMPONENT_REUSE_PLAN row 2b corrected from C to F.**
+- No Windows driver compiled (no WDK host). NWOAS BCM4378 Wi-Fi/BT: unlicensed, reference only.

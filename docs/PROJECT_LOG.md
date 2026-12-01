@@ -250,3 +250,17 @@ Five parallel research agents launched:
 - FEASIBILITY_REPORT updated (stub needs ~50 GB free; m1n1 firmware table gap).
 - docs/PREINSTALLATION_READINESS.md: **NOT READY — BOOT OR DRIVER INFRASTRUCTURE INCOMPLETE**. Next owner step: free
   ~50 GB, then BOOT_TEST_PROCEDURE.md Stage 1 + Phase A capture with the MacBook Pro.
+
+## 2026-12-01: Session 1 (continued)
+
+### Owner freed disk space; Stage 1 prerequisite check (read-only)
+- macOS container free space: **57.9 GB** (was ~30 GB). Meets Plan B (boot infrastructure only, needs ≥ ~50 GB): the
+  installer can release up to ~19.4 GB while keeping macOS > 38.5 GB free; the stub + ESP use 3 GB.
+- Read-only checks: P2 no local snapshots ✅; P3 free space ✅; P5 admin secure token enabled ✅; SIP enabled, FileVault on ✅;
+  P12 no external disk attached ✅; P6 Activation Lock enabled (owner must know the Apple Account password).
+- **P1 FAILED: no Time Machine destination is configured, so no backup exists.** Per BOOT_TEST_PROCEDURE STOP S0, Stage 1
+  must not start until a verified backup exists.
+- Still owner-only: P4 FileVault recovery key at hand, P7 power, P8 no staged macOS update, P9 MacBook Pro macOS ≥ 14,
+  P10 physical port identification, P11 Startup Options rehearsal, P13 private baseline incl. `sudo bputil -d`.
+- The installer (Stage 1) is not run by this project: it resizes the internal SSD and requires the owner's
+  password and physical 1TR steps.

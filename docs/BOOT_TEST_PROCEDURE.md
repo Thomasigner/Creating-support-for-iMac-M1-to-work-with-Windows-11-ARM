@@ -91,7 +91,7 @@ So the *before* reading is the baseline, not an assumption.
 |---|---|---|---|
 | P1 | **Time Machine backup** of the iMac to an external disk, completed after the last important change, with test restores of a few files. | Time Machine settings show a "Latest backup" time; open a few files from the backup | Owner |
 | P2 | **No local snapshots** left over when the installer runs. They count as "overhead" and block the resize. The installer warns and points to https://alx.sh/tmcleanup | `tmutil listlocalsnapshots /` (empty on 2026-11-30 [V]) | Re-check right before Step 2 |
-| P3 | **Free space in the macOS container** (computed in §2.1) | `diskutil apfs list` → "Capacity Not Allocated" of the container that holds Macintosh HD; `df -h /System/Volumes/Data` | **Not met**: 20 GiB available on 2026-11-30 [V df]. The brief's ~31 GB is out of date |
+| P3 | **Free space in the macOS container** (computed in §2.1) | `diskutil apfs list` → "Capacity Not Allocated" of the container that holds Macintosh HD; `df -h /System/Volumes/Data` | **Met on 2026-12-01**: 57.9 GB free (was ~20 GiB on 2026-11-30) [V diskutil] |
 | P4 | **FileVault recovery key** available (written down or in your Apple Account). FileVault stays on. | `fdesetup status` | Owner |
 | P5 | **Machine Owner credentials**: an administrator who holds a Secure Token and can unlock the volume. | `sysadminctl -secureTokenStatus <your-short-username>`; `diskutil apfs listUsers /` | Owner |
 | P6 | **Apple Account password** for the account that holds **Activation Lock** ("Enabled", MACHINE_PROFILE §3). A DFU *restore* reactivates the Mac against Apple, and you must sign in. | System Settings → Apple Account | Owner |

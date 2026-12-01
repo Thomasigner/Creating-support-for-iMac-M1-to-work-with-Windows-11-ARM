@@ -289,3 +289,13 @@ Five parallel research agents launched:
 - Owner set the startup disk back to Macintosh HD. Verified read-only: `bless --getBoot` → the `Macintosh HD` volume in
   the macOS container. **Stage 1 (STOP S5) complete**, except P13/S5's `sudo bputil -d` comparison, which only the owner can run
   (expected: Macintosh HD still Full Security).
+
+### Phase A started (owner approved "Yes, start Phase A")
+- A0: built J457 debug profile `dist/j457/debug-off` (exit 0). Bundle `wom1.zip` (7.1 MB) for the MacBook Pro: proxyclient,
+  requirements, tools/, probe.py, dist/j457/{debug-off,release}, capture script, PROVENANCE.txt with SHA-256s. Pinned to
+  root `ac78165f`, m1n1 `6a55d379` (proxy ABI must match). Transfer by AirDrop: the USB stick had been unplugged.
+- **Mistake caught:** the first copy-to-stick attempt used a guard (`[ -n "$V" ] && …` inside an `&&` list) that does not trip
+  `set -e`. With the stick absent the destination resolved to `/APPLE-SILICON-WINDOWS`, and writes were attempted at the
+  system root. All were refused by the read-only sealed system volume ("Read-only file system"). Verified nothing was
+  created. Redone with `bash -euo pipefail` and explicit `|| exit` guards.
+- MacBook Pro: Python already installed (owner verified).

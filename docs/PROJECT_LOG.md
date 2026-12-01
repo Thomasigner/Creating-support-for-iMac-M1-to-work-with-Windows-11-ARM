@@ -266,3 +266,23 @@ Five parallel research agents launched:
   password and physical 1TR steps.
 - **Owner decision (2026-12-01): "Skip the backup".** P1 waived; risk explained (a failed APFS resize or a DFU *restore*
   could lose data, and there is no copy). Recorded in BOOT_TEST_PROCEDURE P1. Stage 1 proceeds as an owner-run step.
+
+### Stage 1 executed by the owner (2026-12-01): boot infrastructure installed ✅
+- Owner ran the Asahi installer v0.9.2 from normal macOS: resized the macOS container 245.11 → 233.0 GB (minimum offered
+  225.37 GB, overhead 0 B), then installed "UEFI environment only" named `Windows` (3.00 GB). "Installation successful".
+  Install report declined. Identifiers (VGID, ESP PARTUUID) kept out of this repo.
+- 1TR "Finish Installation" completed by the owner. **Evidence:** selecting `Windows` in Startup Options boots
+  `U-Boot 2026.07-asahi-v2026.07-3`, `Model: Apple iMac (24-inch, 2x USB-C, M1, 2021)`. Apple firmware, the stub's
+  Permissive LocalPolicy and m1n1 stage 1 all work on this iMac.
+- Read-only check from macOS afterwards: disk0s3 = 2.5 GB stub container, disk0s4 = 500 MB ESP "EFI - WINDO", 9.1 GB free,
+  macOS container and System Recovery intact; SIP enabled; FileVault on. Synthesized disk numbers renumbered
+  (macOS container now disk4), so identifiers must always be re-checked.
+- **Crash loop explained:** the Windows USB stick was attached (procedure P12 says unplug it). U-Boot's autoboot found
+  `\EFI\BOOT\BOOTAA64.EFI` on it and launched Windows Boot Manager, which cannot run on plain U-Boot (no ACPI/vGIC) →
+  "Synchronous Abort" → reset → repeat. Harmless (nothing written).
+- **Default boot volume is still the stub** (`bless --getBoot` → stub container): Step 6 (Always Use Macintosh HD) not yet
+  in effect, so normal power-ons go to U-Boot.
+- **New finding: keyboard.** U-Boot: "Failed to get keyboard state from device 320f:505b" (Evision RGB keyboard). U-Boot's
+  USB keyboard driver needs HID boot protocol. Mu's UsbKbDxe also relies on boot protocol [I], so this keyboard may not
+  work in our UEFI either. Recommend a plain boot-protocol USB keyboard for firmware stages. Windows' full HID stack should handle
+  it later. Phase A capture does not need the iMac's keyboard (driven from the MacBook Pro).

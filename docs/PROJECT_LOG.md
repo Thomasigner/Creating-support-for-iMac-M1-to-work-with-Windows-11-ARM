@@ -217,3 +217,29 @@ Five parallel research agents launched:
   (GPU) exist only on upstream `main`/other branches. AppleAns is "native read-only V1, not hardware qualified" and needs a
   main-only hypervisor ANS broker. **COMPONENT_REUSE_PLAN row 2b corrected from C to F.**
 - No Windows driver compiled (no WDK host). NWOAS BCM4378 Wi-Fi/BT: unlicensed, reference only.
+
+### Mistake: source edited while a build was running
+- While a background J313 "final" rebuild (to restore true-tag provenance in dist/j313) was running, the shared Mu source
+  `SmbiosInfoDxe.c` was edited for the SMBIOS work. That build therefore saw a dirty tree.
+- Effect: upstream's manifest gate refused to publish ("tracked source is dirty", exit 2). The atomic publish did not
+  happen, so `dist/j313/release` kept the previous verified (tag-pinned) build. No mixed artifact was produced.
+- Rule adopted: **never edit `~/BootCampBuild` while any build is running.** Background build state is checked before
+  every edit there.
+
+### SMBIOS identity for J457 (Mu `1b5714f0`, root `ac78165f`)
+- Upstream `SmbiosInfoDxe.c` ignored `PcdSmbiosSystem*` (hard-coded "Not Specified", chassis 0x0A Laptop).
+- Added opt-in variant module `SmbiosInfoDxePlatform.inf` (same source, `-DAPPLE_SMBIOS_PLATFORM_IDENTITY
+  -DAPPLE_SMBIOS_CHASSIS_TYPE=0x0D`). Only the iMac package uses it. Serial number deliberately stays "Not Specified".
+
+### Owner-run boot-test procedure + recovery guide (docs/BOOT_TEST_PROCEDURE.md, docs/RECOVERY.md)
+- Drafted by a read-only documentation agent; reviewed by lead. Every state-changing step carries the brief's block
+  (what changes / why / reversible / recovery / risks / user interaction). STOP points S0–S7.
+- Verified by lead: asahi-installer `src/main.py:14,19` MIN_FREE_OS=38GB, MIN_INSTALL_FREE=10GB, so **~50 GB free is
+  needed just to install the boot stub** (more than the earlier ~3 GB estimate). Our m1n1 fork's firmware table ends at
+  15.0 (`firmware.c:43`); the iMac's system firmware mBoot-20457.41.3 is newer, so display behaviour after chainload is unvalidated.
+- Lead edits before publishing: RECOVERY.md delete commands changed from literal `disk4`/`disk0s5` to placeholders
+  (`disk4` was the USB stick earlier today; pasted unedited, the commands now fail harmlessly).
+- **Correction:** research/J457_HYPERVISOR_DELTA.md called `probe.py` read-only. It imports `m1n1.setup`, which resets a
+  PMU boot-error counter. Reaching proxy mode also needs an ESP `boot.bin` rename (a disk write). Doc corrected.
+- tools/capture_j457_phase_a.py: draft capture script (reads boot-args/ADT over the proxy, avoids `m1n1.setup`, writes the
+  raw ADT only to a private 0600 directory). Syntax-checked, **never run on hardware**.

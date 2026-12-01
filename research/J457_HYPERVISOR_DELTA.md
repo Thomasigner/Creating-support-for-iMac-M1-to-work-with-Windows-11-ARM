@@ -202,7 +202,7 @@ Proposed change:
 - Asahi stub with m1n1 stage 1 installed on J457, stub OS 13.5.
 - The ESP has **no** `m1n1/boot.bin`, or a J313 one is renamed away. Stage 1 then stays in proxy mode.
 
-Everything below is **read-only with respect to disks, NVRAM and boot policy**. It reads RAM and the ADT over the proxy.
+Everything below was described as **read-only with respect to disks, NVRAM and boot policy**. **Corrected 2026-11-30:** two exceptions exist (ESP `boot.bin` rename to reach proxy mode; PMU counter reset by `m1n1.setup`), documented in docs/BOOT_TEST_PROCEDURE.md. It reads RAM and the ADT over the proxy.
 A chainload only replaces RAM contents; a power cycle undoes it.
 
 **Phase A: pure read**
@@ -212,7 +212,7 @@ A chainload only replaces RAM contents; a power cycle undoes it.
 | A1 | Cable the J293 to the J457 **drd0** port (section 3). Use a USB-C data cable, not a charge-only cable. | proxy link |
 | A2 | Power on the J457. On the J293, list the ports with `ls /dev/cu.usbmodem*`. Identify the proxy with `python3 tools/proxy_port_roles.py` (read-only protocol probe). | find `M1N1DEVICE` |
 | A3 | Optional, needed for heap/base facts: chainload the project's m1n1 into RAM with `python3 m1n1_windows/proxyclient/tools/chainload.py dist/<plat>/<profile>/m1n1.macho`. Use the debug profile, built with `--platform j457` but still holding the provisional layout. | the HV-hosting m1n1's own heap and base |
-| A4 | `M1N1DEVICE=… python3 probe.py`. It is already read-only and prints model, board-id, chip-id, CPU count, DRAM and m1n1 base. | sanity: J457, 8 CPUs, 8 GiB |
+| A4 | ~~`M1N1DEVICE=… python3 probe.py`. It is already read-only~~ **Correction (2026-11-30):** `probe.py` (like `chainload.py`, `shell.py`, `reboot.py`) imports `m1n1.setup`, which resets a PMU boot-error counter on the target, so it is **not** strictly read-only (effect benign). Use `tools/capture_j457_phase_a.py` (avoids `m1n1.setup`) instead. Also: entering proxy mode requires renaming `m1n1/boot.bin` on the stub's ESP, a disk write (see docs/BOOT_TEST_PROCEDURE.md A1/A9). | sanity: J457, 8 CPUs, 8 GiB |
 | A5 | New read-only `tools/capture_launch_facts.py`, derived from `probe.py` (proposed, about 80 lines). It prints and writes a JSON:<br>• `u.ba`: revision, phys_base, mem_size, devtree_size, top_of_kernel_data, video.{base, width, height, stride, depth}<br>• `u.adt["chosen"]["memory-map"]`: TrustCache, SEPFW, preoslog (base, size)<br>• `u.heap_top` (natural), `u.base`<br>• `len(u.adt.build())`, `sha256(u.adt.build())`; raw `sha256(iface.readmem(devtree, devtree_size))`<br>• `/chosen/carveout-memory-map` (all region-id base and size)<br>• reg and interrupts of `usb-drd0/1`, `dart-usb0/1`, `uart0`, `disp0`, `dcp`<br>• `target-type`, `target-sub-type`<br>• stub OS firmware version (also visible in m1n1's boot log)<br>It must **exclude** serial numbers, ECID/die-id, MAC addresses and UUIDs from output. | every capture-only row in section 2 |
 | A6 | On the J293, offline: run `hv_assisted_layout_compute` arithmetic (or `tests/hv_assisted_layout_test` with the new inputs) to get `firmware_base` and `boot_args_base`. Check `top_of_kernel_data` ≤ 0x860000000 and natural `heap_top` ≤ 0x850000000. Write `config/j457-guest-layout.json`. Then run `python3 tools/generate_guest_layout.py --platform j457` and `run_uefi.py --dry-run --layout config/j457-guest-layout.json` (host-only). | layout |
 | A7 | Power-cycle the J457 (restores the stage-1 state). | — |

@@ -3,3 +3,4 @@ staging/01-WINDOWS-ARM64/*.iso
 *.iso
 .DS_Store
 .docker-config/
+.privacy-patterns

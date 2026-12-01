@@ -187,3 +187,12 @@ Five parallel research agents launched:
   bash against the original script: 12/12 identical.
 - Gates: 37/37 tests; J313 real release byte-identical to M0; J457 real release builds and validates as `j457`.
   m1n1 binaries in dist/j457 are identical to J313's (m1n1 still J313-targeted). Not bootable on J457.
+
+### Mistake (repeat): privacy scan silently skipped
+- Commit `f190229`'s pre-commit privacy grep failed on a zsh glob (`--include=*.md`), so the commit was pushed unscanned.
+  The same class (shell quirk silently skipping a check) occurred earlier with the dry-run loop.
+- Post-hoc scan of all 8 files in `f190229` (including the .gz log): **0 hits**. Nothing private was published.
+- Corrective action: `scripts/privacy-scan.sh` (bash, scans staged files incl. .gz, non-zero exit on any hit). Machine-specific
+  patterns live in the git-ignored `.privacy-patterns`. A first draft embedded identifier fragments in the published script.
+  That was caught before writing and redesigned. Tested: planted leak fails; all 37 tracked files pass.
+- Rule from now on: `scripts/privacy-scan.sh && git commit …` (the scan gates the commit).

@@ -430,3 +430,41 @@ Five parallel research agents launched:
   `hv_start`: the USB device vanished when the owner held power, which also explains the miniterm exit. Not a firmware fault.
 - Not done this run: the read-only shell commands (no input window). Optional re-run if we want `memmap` proof that the
   carve-outs appear as Reserved in the final UEFI map.
+
+### Follow-up 2c: carve-outs removed from the hypervisor's stage-2 map (owner: "Stage-2 fix first") ✅ built, hardware check pending
+- **Why:** B2 showed stage 2 mapping the whole guest window 0x850000000–0x9d7a24000 as RAM, including the 13 coprocessor
+  carve-outs. Only Mu's UEFI memory map kept the guest out of them.
+- **Change (J457 only):** `hv_carveout_holes()` (m1n1 `hv_carveout_check.h`) clips, sorts and merges the in-window
+  carve-outs: the 13 become **6 holes**:
+  - 0x860500000–0x863014000
+  - 0x864000000–0x86bc04000
+  - 0x86bc08000–0x86bc48000
+  - 0x86bc4c000–0x86c08c000
+  - 0x86c090000–0x86d090000
+  - 0x86d094000–0x86f518000
+
+  The 16 KiB RAM gaps between them stay mapped.
+  - **Standalone:** `map_stage2()` calls `hv_unmap()` per hole right after mapping RAM. It fails closed if no
+    carve-outs were collected or a hole is misaligned.
+  - **Assisted:** `run_uefi.py --target j457` deletes the RAM-LOW/RAM-HIGH tracers over each hole after `load_raw()`,
+    so the next `pt_update()` unmaps it. This is the same mechanism upstream uses for TZ carve-outs.
+- **Tests:**
+  - C host test with the Phase A map (6 holes, totals, clipping, overlap, misalignment, capacity).
+  - Python: the proxyclient's **real** `add_tracer`/`del_tracer`/`pt_update` and `RangeMap` code, run on host.
+    It unmaps exactly the 6 holes, no mapping overlaps a hole, and mapped pieces plus holes tile RAM with no gaps.
+  - Launch-contract budget: +12 stage-2 records, so 46 → 58 of 64.
+  - All m1n1 host tests pass.
+  - Full Python suite: 5 failures, all pre-existing. Four modules need `pyserial` (absent on this Mac), and
+    `test_apple_input_acpi` fails identically on the unchanged tree.
+- **Gates:**
+  - J313 release with `M1N1_VERSION_TAG=9cd80ac6`: **all 5 artifacts byte-identical to M0**. The J313 binary has no
+    hole message.
+  - J313 normal release rebuilt.
+  - J457 `debug-off-ro` rebuilt, with both the hole message and the READ-ONLY message present.
+- **Commits:** build tree root `c42cce464`, m1n1 `8f34ab8a`. Patches `m1n1_windows/0004` and `windows-on-m1/0008`.
+- **Mistake caught:** the two new local build-tree commits used this Mac's own git identity. The public patch headers were
+  rewritten to the project identity. The local commits were not amended because a build was running (HEAD must not
+  move mid-build). The build repos' local git config now uses the neutral identity.
+- **Not yet verified on hardware:** a B1 re-run must show the six `Unmap carve-out hole` lines, `6 carve-out hole(s)
+  removed`, `Shell>` again, and **no data abort in 0x860500000–0x86f518000** (procedure B1 row 8). Above-RAM carve-outs
+  (14 iBoot framebuffer, 50 DCP) stay mapped as before.

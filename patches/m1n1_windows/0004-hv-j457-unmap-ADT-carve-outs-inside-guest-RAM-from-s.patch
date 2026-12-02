@@ -1,0 +1,215 @@
+From 8f34ab8a9dd36b2079df02fbc1218df4e3a35c6c Mon Sep 17 00:00:00 2001
+From: Project Boot Camp <bootcamp@localhost>
+Date: Wed, 2 Dec 2026 17:37:09 -0500
+Subject: [PATCH] hv(j457): unmap ADT carve-outs inside guest RAM from stage 2
+ (2c)
+
+hv_carveout_holes() clips, sorts and merges the carve-outs that lie inside the guest RAM
+window; the standalone STAGE2 step unmaps each hole right after mapping RAM, so a stray
+guest access faults to EL2 instead of reaching coprocessor memory. J457 only; fails closed
+when no carve-outs were collected or a hole is misaligned.
+---
+ src/hv_autonomous_runtime.c    | 34 ++++++++++++++++++--
+ src/hv_carveout_check.h        | 58 ++++++++++++++++++++++++++++++++++
+ tests/hv_carveout_check_test.c | 45 ++++++++++++++++++++++++++
+ 3 files changed, 135 insertions(+), 2 deletions(-)
+
+diff --git a/src/hv_autonomous_runtime.c b/src/hv_autonomous_runtime.c
+index 81083220..5b221104 100644
+--- a/src/hv_autonomous_runtime.c
++++ b/src/hv_autonomous_runtime.c
+@@ -23,6 +23,9 @@
+ #include "hv_autonomous_layout_j457.generated.h"
+ #include "hv_carveout_check.h"
+ #define HV_AUTONOMOUS_LAYOUT J457_AUTONOMOUS_LAYOUT
++/* ADT carve-outs collected at VALIDATE, reused by STAGE2 to punch stage-2 holes. */
++static struct hv_carveout_range j457_carveouts[128];
++static unsigned int j457_ncarve;
+ #else
+ #include "hv_autonomous_layout.generated.h"
+ #define HV_AUTONOMOUS_LAYOUT J313_AUTONOMOUS_LAYOUT
+@@ -329,6 +332,32 @@ static bool map_stage2(const struct hv_autonomous_runtime *runtime)
+     if (hv_map_hw(layout->phys_base, layout->phys_base,
+                   runtime->ram_end - layout->phys_base))
+         return false;
++#ifdef HV_PLATFORM_J457
++    {
++        /* Follow-up 2c: coprocessor carve-outs inside the guest RAM window are not guest
++         * memory. Unmap them so a stray guest access faults to EL2 (fail closed) instead of
++         * relying only on Mu's UEFI memory-map reservation. */
++        struct hv_carveout_range holes[16];
++        int nholes = hv_carveout_holes(j457_carveouts, j457_ncarve, layout->phys_base,
++                                       runtime->ram_end, holes,
++                                       sizeof(holes) / sizeof(holes[0]));
++
++        if (!j457_ncarve || nholes < 0) {
++            printf("PREFLIGHT FAIL checkpoint=STAGE2 reason=carveout-holes ncarve=%u\n",
++                   j457_ncarve);
++            iodev_console_kick();
++            return false;
++        }
++        for (int i = 0; i < nholes; i++) {
++            if (hv_unmap(holes[i].base, holes[i].size))
++                return false;
++            printf("Standalone: stage-2 hole 0x%lx..0x%lx (carve-out)\n", (u64)holes[i].base,
++                   (u64)(holes[i].base + holes[i].size));
++        }
++        printf("Standalone: %d carve-out hole(s) unmapped from guest RAM\n", nholes);
++        iodev_console_kick();
++    }
++#endif
+     if (hv_map_hw(layout->low_mem_ipa, layout->low_mem_pa, layout->low_mem_size))
+         return false;
+     return map_arm_io_ranges();
+@@ -396,7 +425,7 @@ static bool runtime_stage(enum hv_autonomous_stage stage,
+             {
+                 /* Project Boot Camp: iBoot carve-outs must not overlap any fixed guest region
+                  * m1n1 writes or hands to the guest (research/J457_PHASE_A_CAPTURE.md). */
+-                static struct hv_carveout_range carveouts[128];
++                struct hv_carveout_range *carveouts = j457_carveouts;
+                 static const char *const region_names[] = {"adt", "firmware", "boot-args",
+                                                            "framebuffer", "ramdisk", "low-mem"};
+                 const struct hv_carveout_range regions[] = {
+@@ -425,7 +454,7 @@ static bool runtime_stage(enum hv_autonomous_stage stage,
+                     const void *prop = adt_getprop(adt, cnode, name, &len);
+                     if (!prop || len < sizeof(range))
+                         continue;
+-                    if (ncarve >= sizeof(carveouts) / sizeof(carveouts[0])) {
++                    if (ncarve >= sizeof(j457_carveouts) / sizeof(j457_carveouts[0])) {
+                         printf("PREFLIGHT FAIL checkpoint=PRE_HV_INIT reason=carveout-table-full\n");
+                         iodev_console_kick();
+                         return false;
+@@ -444,6 +473,7 @@ static bool runtime_stage(enum hv_autonomous_stage stage,
+                     iodev_console_kick();
+                     return false;
+                 }
++                j457_ncarve = ncarve;
+                 printf("PREFLIGHT INIT step=carveouts clear count=%u\n", ncarve);
+                 iodev_console_kick();
+             }
+diff --git a/src/hv_carveout_check.h b/src/hv_carveout_check.h
+index 9d7b4e20..ab1b4e23 100644
+--- a/src/hv_carveout_check.h
++++ b/src/hv_carveout_check.h
+@@ -53,4 +53,62 @@ static inline _Bool hv_carveouts_clear(const struct hv_carveout_range *carveouts
+     return 1;
+ }
+ 
++/* Stage-2 holes (follow-up 2c): the carve-outs that lie inside the guest RAM window,
++ * clipped to [window_base, window_end), sorted and merged when adjacent or overlapping.
++ * The hypervisor unmaps each hole from stage 2, so a guest access faults to EL2 instead of
++ * reaching coprocessor memory; Mu's UEFI memory map is then no longer the only guard.
++ * Whole-window carve-outs are skipped as in hv_carveouts_clear(). Every hole must be
++ * 16 KiB aligned (the stage-2 page size). Returns the number of holes written to out[],
++ * or -1 when a hole is misaligned or more than `capacity` holes are needed. */
++#define HV_CARVEOUT_HOLE_ALIGN 0x4000ULL
++
++static inline int hv_carveout_holes(const struct hv_carveout_range *carveouts, unsigned int n,
++                                    unsigned long long window_base, unsigned long long window_end,
++                                    struct hv_carveout_range *out, unsigned int capacity)
++{
++    unsigned int count = 0;
++
++    for (unsigned int i = 0; i < n; i++) {
++        unsigned long long lo = carveouts[i].base;
++        unsigned long long hi = carveouts[i].base + carveouts[i].size;
++
++        if (!carveouts[i].size || hi < lo)
++            continue;
++        if (lo <= window_base && hi >= window_end)
++            continue;
++        if (hi <= window_base || lo >= window_end)
++            continue;
++        if (lo < window_base)
++            lo = window_base;
++        if (hi > window_end)
++            hi = window_end;
++        if ((lo | hi) & (HV_CARVEOUT_HOLE_ALIGN - 1))
++            return -1;
++
++        /* Insert in base order. */
++        if (count >= capacity)
++            return -1;
++        unsigned int j = count++;
++        while (j > 0 && out[j - 1].base > lo) {
++            out[j] = out[j - 1];
++            j--;
++        }
++        out[j].base = lo;
++        out[j].size = hi - lo;
++    }
++
++    /* Merge adjacent or overlapping holes. */
++    unsigned int merged = 0;
++    for (unsigned int i = 0; i < count; i++) {
++        if (merged && out[i].base <= out[merged - 1].base + out[merged - 1].size) {
++            unsigned long long end = out[i].base + out[i].size;
++            if (end > out[merged - 1].base + out[merged - 1].size)
++                out[merged - 1].size = end - out[merged - 1].base;
++        } else {
++            out[merged++] = out[i];
++        }
++    }
++    return (int)merged;
++}
++
+ #endif
+diff --git a/tests/hv_carveout_check_test.c b/tests/hv_carveout_check_test.c
+index 3c15d7d2..f0be4a7b 100644
+--- a/tests/hv_carveout_check_test.c
++++ b/tests/hv_carveout_check_test.c
+@@ -59,6 +59,51 @@ int main(void)
+     assert(hv_carveout_ranges_overlap(0x1000, 0x1001, 0x2000, 0x1000));
+     assert(!hv_carveout_ranges_overlap(0x1000, 0, 0x1000, 0x1000));
+ 
++    /* Stage-2 holes (2c): the 13 in-window carve-outs merge into 6 holes; region 24 (OS RAM)
++     * and the two above the window (50, 14) produce none. */
++    {
++        static const struct hv_carveout_range expected[] = {
++            {0x860500000ULL, 0x863014000ULL - 0x860500000ULL}, /* 19 */
++            {0x864000000ULL, 0x86bc04000ULL - 0x864000000ULL}, /* 23 + 158 + 167 */
++            {0x86bc08000ULL, 0x40000ULL},                      /* 163 */
++            {0x86bc4c000ULL, 0x440000ULL},                     /* 165 */
++            {0x86c090000ULL, 0x1000000ULL},                    /* 159 */
++            {0x86d094000ULL, 0x86f518000ULL - 0x86d094000ULL}, /* 181 190 182 176 180 179 */
++        };
++        struct hv_carveout_range holes[16];
++        int n = hv_carveout_holes(j457_carveouts, N_CARVEOUTS, WINDOW_BASE, WINDOW_END, holes, 16);
++        unsigned long long total = 0;
++
++        assert(n == 6);
++        for (int i = 0; i < n; i++) {
++            assert(holes[i].base == expected[i].base && holes[i].size == expected[i].size);
++            total += holes[i].size;
++        }
++        /* Merging must not swallow the 16 KiB RAM gaps between carve-outs. */
++        assert(total == 0x2b14000ULL + 0x4000ULL + 0x200000ULL + 0x7a00000ULL + 0x40000ULL +
++                            0x440000ULL + 0x1000000ULL + 0x10000ULL + 0x10000ULL + 0x48000ULL +
++                            0x400000ULL + 0x2000000ULL + 0x1c000ULL);
++
++        /* Too little room fails closed. */
++        assert(hv_carveout_holes(j457_carveouts, N_CARVEOUTS, WINDOW_BASE, WINDOW_END, holes, 5) < 0);
++
++        /* Clipping at the window edges; overlap merging; misalignment fails closed. */
++        const struct hv_carveout_range edge[] = {
++            {0x84fff0000ULL, 0x20000ULL}, /* straddles window_base */
++            {0x9d7a20000ULL, 0x8000ULL},  /* straddles window_end */
++            {0x900000000ULL, 0x8000ULL},
++            {0x900004000ULL, 0x8000ULL},  /* overlaps the previous one */
++        };
++        n = hv_carveout_holes(edge, 4, WINDOW_BASE, WINDOW_END, holes, 16);
++        assert(n == 3);
++        assert(holes[0].base == WINDOW_BASE && holes[0].size == 0x10000ULL);
++        assert(holes[1].base == 0x900000000ULL && holes[1].size == 0xc000ULL);
++        assert(holes[2].base == 0x9d7a20000ULL && holes[2].size == 0x4000ULL);
++        const struct hv_carveout_range odd[] = {{0x900001000ULL, 0x4000ULL}};
++        assert(hv_carveout_holes(odd, 1, WINDOW_BASE, WINDOW_END, holes, 16) < 0);
++        assert(hv_carveout_holes(j457_carveouts, 1, WINDOW_BASE, WINDOW_END, holes, 16) == 0);
++    }
++
+     printf("hv_carveout_check_test: ok\n");
+     return 0;
+ }
+-- 
+2.50.1 (Apple Git-155)
+

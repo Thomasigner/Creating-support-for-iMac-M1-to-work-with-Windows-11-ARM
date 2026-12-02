@@ -1,0 +1,273 @@
+From c42cce464f7cbf16807f8bc901c71b9af8d4af85 Mon Sep 17 00:00:00 2001
+From: Project Boot Camp <bootcamp@localhost>
+Date: Wed, 2 Dec 2026 17:37:09 -0500
+Subject: [PATCH] run_uefi: --target j457 removes in-window carve-outs from
+ stage 2 (2c)
+
+carveout_holes() mirrors hv_carveout_holes(); after load_raw() the RAM-LOW/RAM-HIGH tracers are
+deleted over each hole so pt_update() unmaps it. Tests run the proxyclient's real
+add_tracer/del_tracer/pt_update on host against the Phase A carve-out map.
+---
+ m1n1_windows                         |   2 +-
+ run_uefi.py                          |  17 +++-
+ tests/test_assisted_launch_guards.py | 139 +++++++++++++++++++++++++++
+ tools/assisted_launch_guards.py      |  33 +++++++
+ 4 files changed, 189 insertions(+), 2 deletions(-)
+
+diff --git a/m1n1_windows b/m1n1_windows
+index 58170fa5a..8f34ab8a9 160000
+--- a/m1n1_windows
++++ b/m1n1_windows
+@@ -1 +1 @@
+-Subproject commit 58170fa5a44525da6b9b65e230ce4efb460970d5
++Subproject commit 8f34ab8a9dd36b2079df02fbc1218df4e3a35c6c
+diff --git a/run_uefi.py b/run_uefi.py
+index 9898f39c8..4fac0742a 100644
+--- a/run_uefi.py
++++ b/run_uefi.py
+@@ -20,7 +20,8 @@ from launch_profile import parse_profile
+ from virtual_display import FrameReceiver, VirtualDisplayConfig
+ from hang_telemetry import TelemetryRecorder
+ from tools.assisted_launch_guards import (
+-    check_live_layout, check_target_layout, find_carveout_overlap, layout_fixed_regions,
++    carveout_holes, check_live_layout, check_target_layout, find_carveout_overlap,
++    layout_fixed_regions,
+     parse_carveouts,
+ )
+ 
+@@ -207,6 +208,10 @@ if args.target == "j457":
+         sys.exit(f"refusing launch: carve-out {c_name} 0x{c_base:x}+0x{c_size:x} overlaps "
+                  f"{r_name} 0x{r_base:x}+0x{r_size:x}")
+     print(f"J457 carve-out check: {len(carveouts)} carve-outs, none overlaps a fixed guest region")
++    try:
++        stage2_holes = carveout_holes(carveouts, args.phys_base, mem_top)
++    except ValueError as error:
++        sys.exit(f"refusing launch: {error}")
+ adt_blob = u.adt.build()
+ uart_base = u.adt["/arm-io/uart0"].get_reg(0)[0]
+ dart_base = u.adt["/arm-io/dart-usb1"].get_reg(0)[0]
+@@ -322,6 +327,16 @@ hv.tba.video.stride = fb.stride
+ hv.tba.video.depth = 32
+ hv.tba.video.display = 1
+ hv.load_raw(payload_bytes, entryoffset=0)
++if args.target == "j457":
++    # Follow-up 2c: take the coprocessor carve-outs inside guest RAM out of stage 2, so a
++    # stray guest access faults to EL2 instead of relying only on Mu's memory-map
++    # reservation. load_raw() mapped all of RAM as RAM-LOW/RAM-HIGH; removing those tracers
++    # over each hole makes the next pt_update() unmap it (as unmap_carveouts() does for TZ).
++    for hole_base, hole_size in stage2_holes:
++        hv.del_tracer(irange(hole_base, hole_size), "RAM-LOW")
++        hv.del_tracer(irange(hole_base, hole_size), "RAM-HIGH")
++        print(f"  Unmap carve-out hole [0x{hole_base:x}..0x{hole_base + hole_size - 1:x}]")
++    print(f"J457 stage-2: {len(stage2_holes)} carve-out hole(s) removed from guest RAM")
+ assert args.no_pin or hv.guest_base == guest_base, \
+     f"predicted 0x{guest_base:x} but loader chose 0x{hv.guest_base:x}"
+ print("Firmware address matches the prediction.")
+diff --git a/tests/test_assisted_launch_guards.py b/tests/test_assisted_launch_guards.py
+index 5269ef49f..7d079958d 100644
+--- a/tests/test_assisted_launch_guards.py
++++ b/tests/test_assisted_launch_guards.py
+@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT))
+ 
+ from guest_layout import load_layout  # noqa: E402
+ from tools.assisted_launch_guards import (  # noqa: E402
++    carveout_holes,
+     check_live_layout,
+     check_target_layout,
+     find_carveout_overlap,
+@@ -175,6 +176,144 @@ class CarveoutTests(unittest.TestCase):
+                          ["adt", "firmware", "boot-args", "framebuffer", "ramdisk", "low-mem"])
+ 
+ 
++# The 6 merged holes expected from CAPTURED (same values as hv_carveout_check_test.c).
++EXPECTED_HOLES = [
++    (0x860500000, 0x863014000 - 0x860500000),  # 19
++    (0x864000000, 0x86BC04000 - 0x864000000),  # 23 + 158 + 167
++    (0x86BC08000, 0x40000),                    # 163
++    (0x86BC4C000, 0x440000),                   # 165
++    (0x86C090000, 0x1000000),                  # 159
++    (0x86D094000, 0x86F518000 - 0x86D094000),  # 181 190 182 176 180 179
++]
++
++
++def _load_real_pt_update():
++    """The proxyclient's own add_tracer/del_tracer/pt_update and RangeMap code, run on host.
++
++    `construct` is not needed by these paths, so a stub satisfies m1n1.utils' import.
++    """
++    import ast
++    import types
++    from unittest import mock
++
++    if "construct" not in sys.modules:
++        stub = types.ModuleType("construct")
++        stub.Adapter = type("Adapter", (), {})
++        for name in ("Int64ul Int32ul Int16ul Int8ul ExprAdapter GreedyRange ListContainer "
++                     "StopFieldError ExplicitError StreamError").split():
++            setattr(stub, name, mock.MagicMock(name=name))
++        sys.modules["construct"] = stub
++    sys.path.insert(0, str(ROOT / "m1n1_windows/proxyclient"))
++    from m1n1.utils import BoolRangeMap, DictRangeMap, irange
++
++    namespace = {"irange": irange}
++    hv_dir = ROOT / "m1n1_windows/proxyclient/m1n1/hv"
++    for node in ast.parse((hv_dir / "types.py").read_text()).body:
++        if isinstance(node, ast.ClassDef) and node.name == "TraceMode":
++            module = ast.Module(body=[ast.parse("from enum import IntEnum").body[0], node],
++                                type_ignores=[])
++            exec(compile(ast.fix_missing_locations(module), "types.py", "exec"), namespace)
++    methods = {}
++    for node in ast.parse((hv_dir / "__init__.py").read_text()).body:
++        if isinstance(node, ast.ClassDef) and node.name == "HV":
++            for item in node.body:
++                if isinstance(item, ast.FunctionDef) and item.name in (
++                        "add_tracer", "del_tracer", "pt_update"):
++                    module = ast.fix_missing_locations(ast.Module(body=[item], type_ignores=[]))
++                    exec(compile(module, "hv/__init__.py", "exec"), namespace)
++                    methods[item.name] = namespace[item.name]
++    assert set(methods) == {"add_tracer", "del_tracer", "pt_update"}
++    return namespace["TraceMode"], BoolRangeMap, DictRangeMap, irange, methods
++
++
++class Stage2HoleTests(unittest.TestCase):
++    """Follow-up 2c: carve-outs inside guest RAM are removed from stage 2."""
++
++    def test_captured_map_gives_six_merged_holes(self):
++        self.assertEqual(carveout_holes(parse_carveouts(CAPTURED), *GUEST_WINDOW), EXPECTED_HOLES)
++
++    def test_merging_keeps_the_ram_gaps_between_carve_outs(self):
++        holes = carveout_holes(parse_carveouts(CAPTURED), *GUEST_WINDOW)
++        in_window = [(b, s) for _, b, s in parse_carveouts(CAPTURED)
++                     if GUEST_WINDOW[0] <= b < GUEST_WINDOW[1] and s < 0x100000000]
++        self.assertEqual(len(in_window), 13)
++        self.assertEqual(sum(s for _, s in holes), sum(s for _, s in in_window))
++
++    def test_clipping_and_overlap_and_alignment(self):
++        lo, hi = GUEST_WINDOW
++        holes = carveout_holes([("a", lo - 0x10000, 0x20000), ("b", hi - 0x4000, 0x8000),
++                                ("c", 0x900000000, 0x8000), ("d", 0x900004000, 0x8000)], lo, hi)
++        self.assertEqual(holes, [(lo, 0x10000), (0x900000000, 0xC000), (hi - 0x4000, 0x4000)])
++        with self.assertRaisesRegex(ValueError, "16 KiB aligned"):
++            carveout_holes([("odd", 0x900001000, 0x4000)], lo, hi)
++        self.assertEqual(carveout_holes([("region-id-24", 0x802078000, 0x1D59AC000)], lo, hi), [])
++
++    def test_real_pt_update_unmaps_exactly_the_holes(self):
++        from unittest import mock
++
++        TraceMode, BoolRangeMap, DictRangeMap, irange, methods = _load_real_pt_update()
++        holes = carveout_holes(parse_carveouts(CAPTURED), *GUEST_WINDOW)
++        # load_raw(): RAM-LOW below phys_base, RAM-HIGH from m1n1's heap top to the RAM end.
++        ram_base, heap_top, ram_end = 0x800000000, 0x806000000, 0xA00000000
++
++        def run(punch):
++            calls = []
++            fake = mock.MagicMock()
++            fake.mmio_maps = DictRangeMap()
++            fake.dirty_maps = BoolRangeMap()
++            fake.unmap = lambda ipa, size: calls.append(("unmap", ipa, size))
++            fake.map_hw = lambda ipa, pa, size: calls.append(("hw", ipa, size))
++            add, delete = methods["add_tracer"], methods["del_tracer"]
++            add(fake, irange(ram_base, heap_top - ram_base), "RAM-LOW", TraceMode.OFF)
++            add(fake, irange(heap_top, ram_end - heap_top), "RAM-HIGH", TraceMode.OFF)
++            if punch:  # exactly what run_uefi.py does for --target j457
++                for base, size in holes:
++                    delete(fake, irange(base, size), "RAM-LOW")
++                    delete(fake, irange(base, size), "RAM-HIGH")
++            methods["pt_update"](fake)
++            return calls
++
++        calls = run(punch=True)
++        unmapped = [(ipa, size) for kind, ipa, size in calls if kind == "unmap"]
++        mapped = [(ipa, size) for kind, ipa, size in calls if kind == "hw"]
++        self.assertEqual(unmapped, holes)
++        for ipa, size in mapped:
++            for base, hsize in holes:
++                self.assertFalse(ipa < base + hsize and base < ipa + size,
++                                 f"0x{ipa:x}+0x{size:x} still maps hole 0x{base:x}")
++        # Everything else in RAM stays mapped: mapped pieces + holes tile [ram_base, ram_end).
++        tiles = sorted(mapped + unmapped)
++        self.assertEqual(tiles[0][0], ram_base)
++        for (a, sa), (b, _) in zip(tiles, tiles[1:]):
++            self.assertEqual(a + sa, b)
++        self.assertEqual(tiles[-1][0] + tiles[-1][1], ram_end)
++        # Launch-contract budget: 6 unmaps + 6 extra map pieces. B2 recorded 46 of
++        # HV_CONTRACT_MAX_MAPPINGS (64) stage-2 records, so 46 + 12 = 58 still fits.
++        extra = len(calls) - len(run(punch=False))
++        self.assertEqual(extra, 12)
++        self.assertLessEqual(46 + extra, 64)
++
++    def test_run_uefi_punches_holes_after_load_raw_for_j457_only(self):
++        source = (ROOT / "run_uefi.py").read_text()
++        load = source.index("hv.load_raw(payload_bytes, entryoffset=0)")
++        punch = source.index('hv.del_tracer(irange(hole_base, hole_size), "RAM-HIGH")')
++        self.assertLess(load, punch)
++        self.assertLess(punch, source.index("\nhv.start()"))
++        guard = source.rindex('if args.target == "j457":', 0, punch)
++        self.assertLess(load, guard)
++        self.assertIn("stage2_holes = carveout_holes(carveouts, args.phys_base, mem_top)", source)
++
++    def test_standalone_runtime_punches_holes_after_mapping_ram(self):
++        source = (ROOT / "m1n1_windows/src/hv_autonomous_runtime.c").read_text()
++        stage2 = source.split("static bool map_stage2(", 1)[1].split("static bool map_vuart_from_adt", 1)[0]
++        self.assertLess(stage2.index("runtime->ram_end - layout->phys_base))"),
++                        stage2.index("hv_carveout_holes(j457_carveouts"))
++        self.assertLess(stage2.index("hv_unmap(holes[i].base, holes[i].size)"),
++                        stage2.index("map_arm_io_ranges()"))
++        self.assertIn("#ifdef HV_PLATFORM_J457", stage2)
++        self.assertIn("if (!j457_ncarve || nholes < 0)", stage2)
++
++
+ class RunUefiWiringTests(unittest.TestCase):
+     def dry_run(self, *args):
+         return subprocess.run([sys.executable, str(ROOT / "run_uefi.py"), "--dry-run", *args],
+diff --git a/tools/assisted_launch_guards.py b/tools/assisted_launch_guards.py
+index 52ca344b7..6b4205a48 100644
+--- a/tools/assisted_launch_guards.py
++++ b/tools/assisted_launch_guards.py
+@@ -9,6 +9,8 @@ Pure functions only, so they can be unit-tested without a target:
+   target's ADT must equal the layout's ``firmware_base``/``boot_args_base`` (BL-4).
+ * find_carveout_overlap(): mirror of m1n1_windows/src/hv_carveout_check.h
+   ``hv_carveouts_clear()`` (C5) so assisted mode fails closed like standalone mode.
++* carveout_holes(): mirror of ``hv_carveout_holes()`` (follow-up 2c): the carve-outs inside
++  the guest RAM window, clipped, sorted and merged, which run_uefi.py removes from stage 2.
+ """
+ 
+ from __future__ import annotations
+@@ -114,3 +116,34 @@ def find_carveout_overlap(carveouts: Iterable[Range], regions: Sequence[Range],
+             if ranges_overlap(base, size, region[1], region[2]):
+                 return carveout, region
+     return None
++
++
++HOLE_ALIGN = 0x4000  # stage-2 page size
++
++
++def carveout_holes(carveouts: Iterable[Range], window_base: int,
++                   window_end: int) -> list[tuple[int, int]]:
++    """(base, size) stage-2 holes for the carve-outs inside [window_base, window_end).
++
++    Same rules as hv_carveout_holes(): whole-window carve-outs (OS RAM) and ranges outside
++    the window are skipped, the rest are clipped to the window, sorted and merged when they
++    touch or overlap. A hole that is not 16 KiB aligned raises ValueError (fail closed).
++    """
++    clipped = []
++    for name, base, size in carveouts:
++        lo, hi = base, base + size
++        if not size or (lo <= window_base and hi >= window_end):
++            continue
++        if hi <= window_base or lo >= window_end:
++            continue
++        lo, hi = max(lo, window_base), min(hi, window_end)
++        if (lo | hi) & (HOLE_ALIGN - 1):
++            raise ValueError(f"carve-out {name} hole 0x{lo:x}..0x{hi:x} is not 16 KiB aligned")
++        clipped.append((lo, hi))
++    merged: list[list[int]] = []
++    for lo, hi in sorted(clipped):
++        if merged and lo <= merged[-1][1]:
++            merged[-1][1] = max(merged[-1][1], hi)
++        else:
++            merged.append([lo, hi])
++    return [(lo, hi - lo) for lo, hi in merged]
+-- 
+2.50.1 (Apple Git-155)
+

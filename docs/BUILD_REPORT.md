@@ -211,3 +211,16 @@ that compares builds across m1n1 commits must pin `M1N1_VERSION_TAG`; production
 - **Proves:** the pinned upstream stack is reproducible from public sources on this Mac with the documented toolchain. Our
   patches/environment don't alter firmware code. We have a verified baseline to diff J457 changes against.
 - **Does not prove:** anything about running on J457 (or on J313: we have not booted it anywhere).
+
+## Follow-up 2c: stage-2 carve-out holes (2026-12-02)
+
+| Gate | Result |
+|---|---|
+| m1n1 host tests (`tests/run_host_tests.sh`) | all ok, incl. extended `hv_carveout_check_test` |
+| Python guards (`test_assisted_launch_guards`, `test_bootcamp_j457`) | 44/44 ok; real proxyclient `pt_update()` unmaps exactly the 6 holes |
+| Full Python suite | 333 run; 5 pre-existing failures (4 need `pyserial`; `test_apple_input_acpi` fails identically before the change) |
+| J313 release, `M1N1_VERSION_TAG=9cd80ac6` | **all 5 artifacts byte-identical to M0** |
+| J313 normal release | exit 0 (honest provenance restored in `dist/j313`) |
+| J457 `--debug-build --platform j457 --nvme-read-only` | exit 0; `m1n1.macho`/`boot.bin` contain the hole message and the READ-ONLY message |
+| Hardware | **pending** (B1 re-run) |
+

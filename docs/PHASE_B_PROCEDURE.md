@@ -447,6 +447,9 @@ first deviation.
    - **SB4 if `usb-drd1` is removed:** cables are swapped.
 7. `LAUNCH_CONTRACT checkpoint=1 sequence=2 captured`.
 8. `Unmapping TZ carveouts…` (record the list), `Firmware address matches the prediction.`
+   - **From the stage-2 fix (2c, 2026-12-02) on:** six `Unmap carve-out hole [0x860500000..0x863013fff]` …
+     `[0x86d094000..0x86f517fff]` lines, then **`J457 stage-2: 6 carve-out hole(s) removed from guest RAM`**.
+     **SB4 if the count is not 6** (the carve-out map changed; capture it again before going on).
 9. `Mapping low memory: 0x100000 + 0x3ff00000 -> 0x8a0100000`.
 10. `Starting guest...` is printed **by `run_uefi.py` before `hv.start()`** (`run_uefi.py:379`); it does not mean the
     guest started. Then `Uploading ADT`, `Shutting down framebuffer...`, `Running pre-guest-start hook...`.
@@ -574,6 +577,7 @@ tail -f ~/j457-phaseb/hv-b1.log
 | 5 | `WindowsAutoBootDxe: ReadyToBoot hook Success`, later `WindowsAutoBootDxe: checking N filesystems` | **`WindowsAutoBootDxe: starting \EFI\BOOT\BOOTAA64.EFI`** |
 | 6 | BDS attempts (USB/HDD find nothing), then the shell banner and `Shell>`; `Press ESC … startup.nsh` may appear and time out | anything that looks like Windows Boot Manager or Setup |
 | 7 | `hv-b1.log`: **no** `NVMe write REFUSED` lines (expected zero writes) | any refused write. The data is safe, but record LBA/count and stop to analyse (GPT repair attempt?) |
+| 8 | (stage-2 fix on) no guest data abort at an address in **0x860500000–0x86f518000** (an `Exception`/`Unhandled` dump naming such a FAR/IPA) | any such abort: the firmware touched coprocessor memory. The hole stopped it. Hold power, keep the log, and stop for analysis |
 
 The virtual display should show the Mu console or shell (2560×1600).
 

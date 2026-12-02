@@ -224,3 +224,14 @@ that compares builds across m1n1 commits must pin `M1N1_VERSION_TAG`; production
 | J457 `--debug-build --platform j457 --nvme-read-only` | exit 0; `m1n1.macho`/`boot.bin` contain the hole message and the READ-ONLY message |
 | Hardware | **pending** (B1 re-run) |
 
+
+## NVMe BAR TLB sync (B1 run 2 fix, 2026-12-02)
+
+| Gate | Result |
+|---|---|
+| m1n1 host tests | all ok |
+| `tests/test_bootcamp_j457.py` | 19/19 ok (3 new `NvmeBarTlbSyncTests`) |
+| J313 release, `M1N1_VERSION_TAG=9cd80ac6` | **all 5 artifacts byte-identical to M0** |
+| J313 normal release | exit 0 |
+| J457 `debug-off-ro` | exit 0; `tlbi vmalls12e1is` (0xd50c83df) appears 2× in `m1n1.macho` (map + unmap), 0× in J313 |
+| Hardware | **pending** (B1 run 3) |

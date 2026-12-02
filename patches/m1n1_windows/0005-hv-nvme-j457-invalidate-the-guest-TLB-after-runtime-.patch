@@ -1,0 +1,64 @@
+From 4474ab98c46c574481da08c618583499c1a23de4 Mon Sep 17 00:00:00 2001
+From: Project Boot Camp <bootcamp@localhost>
+Date: Wed, 2 Dec 2026 18:25:00 -0500
+Subject: [PATCH] hv(nvme,j457): invalidate the guest TLB after runtime BAR
+ trap changes
+
+The NVMe BAR0 trap is installed from a guest PCI config write, replacing the /arm-io
+pass-through mapping over 0x400000000 while the guest runs. hv_map() does not invalidate
+the TLB, so on the iMac (B1 run 2) a cached pass-through translation sent the guest's first
+NVMe register read to the real bus: SError, L2C_ERR_ADR 0x400000000. Flush stage-1+2 for
+the guest VMID after map/unmap. J457 only.
+---
+ src/hv_nvme.c | 21 +++++++++++++++++++++
+ 1 file changed, 21 insertions(+)
+
+diff --git a/src/hv_nvme.c b/src/hv_nvme.c
+index d4a60093..e3700d8a 100644
+--- a/src/hv_nvme.c
++++ b/src/hv_nvme.c
+@@ -502,6 +502,25 @@ static bool handle_nvme_bar(struct exc_info *ctx, u64 addr, u64 *value, bool wri
+     return true;
+ }
+ 
++#ifdef HV_PLATFORM_J457
++/* Project Boot Camp (B1 run 2, 2026-12-02): the BAR trap is installed while the guest runs
++ * (from a PCI config write), replacing the broad /arm-io hardware pass-through mapping over
++ * 0x400000000. hv_map() does not invalidate the TLB, so a cached pass-through translation
++ * let the guest's first NVMe register read reach the real bus at 0x400000000 and raise an
++ * SError (L2C_ERR_ADR 0x400000000) instead of trapping. Invalidate stage-1+2 for the guest
++ * VMID after every runtime change of the BAR mapping. */
++static void nvme_bar_tlb_sync(void)
++{
++    sysop("dsb ishst");
++    sysop("tlbi vmalls12e1is");
++    sysop("dsb ish");
++    sysop("isb");
++}
++#define NVME_BAR_TLB_SYNC() nvme_bar_tlb_sync()
++#else
++#define NVME_BAR_TLB_SYNC() do { } while (0)
++#endif
++
+ void hv_nvme_map_bar(u64 base)
+ {
+     if (bar_base && bar_base != base)
+@@ -509,6 +528,7 @@ void hv_nvme_map_bar(u64 base)
+     __atomic_store_n(&bar_base, base, __ATOMIC_RELEASE);
+     reset_frontend();
+     hv_map_hook(base, handle_nvme_bar, NVME_BAR_SIZE);
++    NVME_BAR_TLB_SYNC();
+     printf("HV: NVMe BAR0 MMIO live at 0x%lx (backend=%d)\n", base, backend_ready);
+ }
+ 
+@@ -517,6 +537,7 @@ void hv_nvme_unmap_bar(void)
+     if (!bar_base)
+         return;
+     hv_unmap(bar_base, NVME_BAR_SIZE);
++    NVME_BAR_TLB_SYNC();
+     __atomic_store_n(&bar_base, 0, __ATOMIC_RELEASE);
+     reset_frontend();
+ }
+-- 
+2.50.1 (Apple Git-155)
+

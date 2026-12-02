@@ -1,0 +1,56 @@
+From 81fb6b16d7ae308613895036c041a16ad9b1e812 Mon Sep 17 00:00:00 2001
+From: Project Boot Camp <bootcamp@localhost>
+Date: Wed, 2 Dec 2026 18:25:01 -0500
+Subject: [PATCH] m1n1: J457 NVMe BAR TLB sync after runtime trap changes;
+ regression tests
+
+---
+ m1n1_windows                |  2 +-
+ tests/test_bootcamp_j457.py | 24 ++++++++++++++++++++++++
+ 2 files changed, 25 insertions(+), 1 deletion(-)
+
+diff --git a/m1n1_windows b/m1n1_windows
+index 8f34ab8a9..4474ab98c 160000
+--- a/m1n1_windows
++++ b/m1n1_windows
+@@ -1 +1 @@
+-Subproject commit 8f34ab8a9dd36b2079df02fbc1218df4e3a35c6c
++Subproject commit 4474ab98c46c574481da08c618583499c1a23de4
+diff --git a/tests/test_bootcamp_j457.py b/tests/test_bootcamp_j457.py
+index ec6d45c0d..bcbe8ef85 100644
+--- a/tests/test_bootcamp_j457.py
++++ b/tests/test_bootcamp_j457.py
+@@ -174,6 +174,30 @@ class J457LayoutFromPhaseATests(unittest.TestCase):
+         self.assertLessEqual(self.layout.ramdisk_base + self.layout.ramdisk_max_size, 0x9D7A24000)
+ 
+ 
++class NvmeBarTlbSyncTests(unittest.TestCase):
++    """B1 run 2: runtime BAR trap changes must invalidate the guest TLB (J457 only)."""
++
++    def setUp(self):
++        self.source = (ROOT / "m1n1_windows/src/hv_nvme.c").read_text()
++
++    def body(self, name):
++        return self.source.split(f"void {name}(", 1)[1].split("\n}\n", 1)[0]
++
++    def test_map_bar_flushes_after_installing_the_hook(self):
++        body = self.body("hv_nvme_map_bar")
++        self.assertLess(body.index("hv_map_hook(base, handle_nvme_bar"), body.index("NVME_BAR_TLB_SYNC();"))
++
++    def test_unmap_bar_flushes_after_unmapping(self):
++        body = self.body("hv_nvme_unmap_bar")
++        self.assertLess(body.index("hv_unmap(bar_base, NVME_BAR_SIZE);"), body.index("NVME_BAR_TLB_SYNC();"))
++
++    def test_flush_is_a_full_guest_stage_1_and_2_invalidate_and_j457_only(self):
++        block = self.source.split("#ifdef HV_PLATFORM_J457", 1)[1].split("#endif", 1)[0]
++        for op in ("dsb ishst", "tlbi vmalls12e1is", "dsb ish\")", "isb"):
++            self.assertIn(op, block)
++        self.assertIn("#define NVME_BAR_TLB_SYNC() do { } while (0)", self.source)
++
++
+ class AppleInputAbsentTests(unittest.TestCase):
+     def test_absent_check_accepts_a_table_without_the_node(self):
+         verify_aml_absent(b"DSDT....COM0APPL8900XHC1PNP0D15")
+-- 
+2.50.1 (Apple Git-155)
+

@@ -578,6 +578,7 @@ tail -f ~/j457-phaseb/hv-b1.log
 | 6 | BDS attempts (USB/HDD find nothing), then the shell banner and `Shell>`; `Press ESC … startup.nsh` may appear and time out | anything that looks like Windows Boot Manager or Setup |
 | 7 | `hv-b1.log`: **no** `NVMe write REFUSED` lines (expected zero writes) | any refused write. The data is safe, but record LBA/count and stop to analyse (GPT repair attempt?) |
 | 8 | (stage-2 fix on) no guest data abort at an address in **0x860500000–0x86f518000** (an `Exception`/`Unhandled` dump naming such a FAR/IPA) | any such abort: the firmware touched coprocessor memory. The hole stopped it. Hold power, keep the log, and stop for analysis |
+| 9 | no `Guest exception: EXCEPTION_LOWER/SERROR` (B1 run 2 hit one at `NvmExpressDriverBindingStart`, FAR 0x400000000, fixed by the NVMe BAR TLB sync) | any SError: hold power; the log's `L2C_ERR_ADR` names the physical address that faulted |
 
 The virtual display should show the Mu console or shell (2560×1600).
 

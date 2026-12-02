@@ -468,3 +468,34 @@ Five parallel research agents launched:
 - **Not yet verified on hardware:** a B1 re-run must show the six `Unmap carve-out hole` lines, `6 carve-out hole(s)
   removed`, `Shell>` again, and **no data abort in 0x860500000–0x86f518000** (procedure B1 row 8). Above-RAM carve-outs
   (14 iBoot framebuffer, 50 DCP) stay mapped as before.
+
+### Phase B B1 run 2 on the iMac (2026-12-02): stage-2 holes ✅ verified; firmware stopped by an SError (TLB race, fixed)
+- Owner re-ran B1 with the stage-2 update (log 26262 lines, kept private; contract decoded to
+  `build-output/m1-j457-phaseb/b1-run2-contract.json`).
+- **2c verified on hardware:**
+  - the log shows the six `Unmap carve-out hole [...]` lines and `J457 stage-2: 6 carve-out hole(s) removed from guest RAM`;
+  - the contract (checkpoint 3, 58 stage-2 records as predicted) shows exactly the 6 holes as UNMAP;
+  - HW mappings cover only the 16 KiB RAM strips between them and the rest of the window;
+  - no HW mapping overlaps a hole;
+  - the other gates match run 1: 13 carve-outs reserved by Mu, RAM disk 0x8E0000000, READ-ONLY backend,
+    **0 `NVMe write REFUSED`**, no data abort in 0x860500000–0x86f518000.
+- **New failure:** at `NvmExpressDriverBindingStart`, the firmware's first read of the virtual NVMe BAR (0x400000000)
+  raised an **SError**:
+  - `ESR 0xbe000000`, `L2C_ERR_ADR 0x300000400000000`;
+  - this was then followed by 733 more SErrors, mostly at 0x40000001c (a few at the UART);
+  - the shell was never reached, and the owner powered off.
+
+  The read went to the **real bus** instead of the hypervisor's trap.
+- **Root cause (code):**
+  - `hv_nvme_map_bar()` installs the BAR trap at runtime, from a guest PCI config write.
+  - It replaces the /arm-io hardware pass-through mapping over 0x400000000 without any TLB invalidation.
+  - Neither `hv_map()` nor the NVMe or PCI code flushes; the only flushes are at `hv_init` and in the proxyclient's
+    `pt_update()`, and no `pt_update()` ran after guest start in either run (no `PT[` lines after start).
+  - A cached pass-through translation therefore bypassed the trap. Run 1 executed the same sequence (BAR armed during
+    PCI scan, re-armed at binding start) without hitting it: a timing-dependent race.
+  - It is not in the hole code: no fault anywhere near the holes, and holes only touch 0x86xxxxxxx RAM. I cannot
+    prove the extra stage-2 work did not change the timing enough to expose it.
+- **Fix:** J457-only `NVME_BAR_TLB_SYNC()` (`dsb ishst; tlbi vmalls12e1is; dsb ish; isb`) after every runtime BAR
+  map/unmap. Committed as m1n1 `4474ab98`, root `81fb6b16d`; patches `m1n1_windows/0005`, `windows-on-m1/0009`.
+  Regression tests are in `tests/test_bootcamp_j457.py`. This is upstream-relevant (J313 has the same code path) but
+  kept J457-only to preserve the J313 byte-identity gate.

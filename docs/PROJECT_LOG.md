@@ -299,3 +299,11 @@ Five parallel research agents launched:
   system root. All were refused by the read-only sealed system volume ("Read-only file system"). Verified nothing was
   created. Redone with `bash -euo pipefail` and explicit `|| exit` guards.
 - MacBook Pro: Python already installed (owner verified).
+- A1 done by owner with `scripts/phaseA-esp.sh proxy`; iMac booted the `Windows` entry into m1n1 "Running proxy".
+  The MacBook Pro enumerated two new `/dev/cu.usbmodem*` devices (proxy + vUART) on the first try.
+  Privacy note: on macOS hosts these device names embed the iMac's serial number; never commit them.
+- **Mistake: incomplete bundle.** `tools/proxy_port_roles.py` crashed on the MacBook Pro: proxyclient `sysreg.py` loads
+  `m1n1_windows/tools/arm_regs.json`, and the bundle only had the root `tools/`. Fixed (rev2 adds `m1n1_windows/tools/`).
+  This time verified **before** handing over: fresh copy + clean venv, Homebrew hidden from PATH (as on the MacBook Pro):
+  all proxyclient modules import, scripts parse, port probing runs up to device detection. Also found: proxyclient
+  runs `brew --prefix llvm` (2 s timeout) at import when Homebrew exists; harmless when Homebrew is absent.

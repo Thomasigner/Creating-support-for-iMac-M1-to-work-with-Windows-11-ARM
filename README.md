@@ -8,6 +8,7 @@ deployment method.
 > J457 firmware + hypervisor **build**; they fail closed until launch values are captured on the iMac
 > ([docs/BOOT_TEST_PROCEDURE.md](docs/BOOT_TEST_PROCEDURE.md), [docs/RECOVERY.md](docs/RECOVERY.md)). Nothing here is installable yet. No J457 (iMac) support exists in any public
 > project as of 2026-11-30. See [docs/FEASIBILITY_REPORT.md](docs/FEASIBILITY_REPORT.md), [docs/EXISTING_PROJECT_AUDIT.md](docs/EXISTING_PROJECT_AUDIT.md) and [docs/COMPONENT_REUSE_PLAN.md](docs/COMPONENT_REUSE_PLAN.md).
+> NOTICE: this project is mainly done with the usage of AI assistance
 
 ## Foundations (upstream work this project builds on)
 

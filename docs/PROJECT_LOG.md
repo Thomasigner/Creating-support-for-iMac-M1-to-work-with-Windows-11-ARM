@@ -319,3 +319,17 @@ Five parallel research agents launched:
   entirely within the provisional RAM-disk region. Neither the pinned hypervisor nor Mu excludes carve-outs. **No guest
   launch on J457 until the layout moves the RAM disk and excludes carve-outs.**
 - facts-*.json committed to build-output/m1-j457-capture/ (privacy-scanned). Raw ADTs remain private on the debug host.
+
+### Carve-out-safe J457 layout (owner: "Yes, fix the layout")
+- Root `20ca2a2d`, m1n1 `2815cb18`, Mu `e735b6cf`; patches windows-on-m1/0005, m1n1_windows/0002, apple_silicon_platforms_mu/0005.
+- J457 layout: boot_args 0x853454000, RAM disk 0x8e0000000 (clear of 0x860500000–0x86f518000). Separate J457 m1n1 layout
+  header; J313 header and code unchanged.
+- Mu (J457 only): reserves every `/chosen/carveout-memory-map` region inside system memory. Verified in the linked J457
+  `PrePi/Sec.efi`, absent from J313. (Objects are LLVM bitcode, so the first string check on `.obj` files read 0. Re-checked on
+  linked `.efi`.)
+- m1n1 (J457 only): VALIDATE stage refuses launch (`reason=carveout`) if a carve-out overlaps any fixed guest region.
+- Gates: 48/48 host tests, 40/40 Python tests; J313 release with pinned m1n1 tag **byte-identical to M0**; J457 release +
+  debug builds OK; J313 republished with true tag.
+- Not done: hypervisor stage-2 exclusion of carve-outs (defence in depth); Phase B golden snapshot.
+- Slips: a zsh variable holding git `-c` options was not word-split, so the commit chain stopped before any commit. Redone with
+  GIT_* env vars. macOS `strings` rejects m1n1's Mach-O; used `grep -a` on the raw stage binaries instead.

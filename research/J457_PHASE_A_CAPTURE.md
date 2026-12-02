@@ -95,7 +95,20 @@ Span 0x860500000–0x86f518000 (240.1 MiB). Against the provisional layout:
   phase saw carve-outs in the same area from macOS 27's ADT. If so, the upstream J313 layout may be affected on
   current firmware too.
 
-## Required changes before any J457 guest launch (design, not yet implemented)
+## Implementation status (2026-12-02)
+
+| # | Change | Status | Where |
+|---|---|---|---|
+| 1 | RAM disk moved to 0x8e0000000–0x920000000 | **Done** | `config/j457-guest-layout.json`, generated Mu `J457GuestLayout.dsc.inc` and m1n1 `hv_autonomous_layout_j457.generated.h` (root `20ca2a2d`) |
+| 2a | Mu reserves every ADT carve-out inside system memory | **Done (J457 only)**: compiled into J457 `PrePi/Sec.efi`, absent from J313 | `MemoryInitPeiLib.c` `APPLE_RESERVE_ADT_CARVEOUTS`, enabled by `iMac2021TwoPort.dsc` (Mu `e735b6cf`) |
+| 2b | m1n1 refuses launch if any carve-out overlaps a fixed guest region (ADT, firmware, boot args, FB, RAM disk, low-mem) | **Done (J457 only)** | `hv_carveout_check.h` + VALIDATE stage (m1n1 `2815cb18`); host test with the captured carve-outs |
+| 2c | Hypervisor stage-2 does not map the carve-out span into the guest | **Not done** (defence in depth). Today the guest is kept out by the UEFI memory map only | follow-up |
+| 3 | `boot_args_base` 0x853454000, `firmware_base` 0x8510b4000 | **Done** | J457 layout + `PcdBootArgsPointer` |
+| 4 | J313 unaffected | **Verified**: J313 release with pinned m1n1 tag byte-identical to M0 | BUILD_REPORT |
+| 5 | Assisted (MacBook Pro-driven) launch uses J457 layout | **Flag, not code**: `run_uefi.py --layout config/j457-guest-layout.json` (default is J313) | Phase B procedure |
+| 6 | J457 golden contract (Phase B snapshot) | **Not done**. Standalone launch still fails closed by design | Phase B |
+
+## Original list of required changes (design, written before implementation)
 
 1. **Move the RAM disk** out of the carve-out span, e.g. to 0x8e0000000–0x920000000 (inside the guest window,
    carve-out-free, above the low-memory backing). Update `config/j457-guest-layout.json` and the generated Mu include.

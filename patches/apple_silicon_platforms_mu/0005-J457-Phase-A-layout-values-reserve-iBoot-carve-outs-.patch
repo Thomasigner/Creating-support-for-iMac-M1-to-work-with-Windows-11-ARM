@@ -1,0 +1,120 @@
+From e735b6cfc7dcff5c0e96fbc0b2eb06f1bb6fd65d Mon Sep 17 00:00:00 2001
+From: Project Boot Camp <bootcamp@localhost>
+Date: Tue, 1 Dec 2026 20:46:08 -0500
+Subject: [PATCH] J457: Phase A layout values; reserve iBoot carve-outs in the
+ UEFI memory map
+
+- J457GuestLayout.dsc.inc regenerated: PcdBootArgsPointer 0x853454000, RAM disk 0x8e0000000.
+- MemoryInitPeiLib: opt-in APPLE_RESERVE_ADT_CARVEOUTS reserves every
+  /chosen/carveout-memory-map region inside system memory (skipping the region that
+  covers all of RAM), so DXE and the OS never allocate coprocessor memory. Enabled only
+  by iMac2021TwoPort.dsc; other platforms compile unchanged.
+---
+ .../J457GuestLayout.dsc.inc                   |  4 +-
+ .../iMac2021TwoPortPkg/iMac2021TwoPort.dsc    |  3 +-
+ .../MemoryInitPeiLib/MemoryInitPeiLib.c       | 61 +++++++++++++++++++
+ 3 files changed, 65 insertions(+), 3 deletions(-)
+
+diff --git a/Platform/iMac2021TwoPortPkg/J457GuestLayout.dsc.inc b/Platform/iMac2021TwoPortPkg/J457GuestLayout.dsc.inc
+index 80578dd4ee..8f8660c858 100644
+--- a/Platform/iMac2021TwoPortPkg/J457GuestLayout.dsc.inc
++++ b/Platform/iMac2021TwoPortPkg/J457GuestLayout.dsc.inc
+@@ -3,10 +3,10 @@
+   # Mu is built for the pinned guest layout shared by the assisted and autonomous
+   # hypervisor paths. Moving one of these regions independently makes early PrePi
+   # dereference an unmapped or unrelated guest address.
+-  gAppleSiliconPkgTokenSpaceGuid.PcdBootArgsPointer|0x8533e8000
++  gAppleSiliconPkgTokenSpaceGuid.PcdBootArgsPointer|0x853454000
+   gAppleSiliconPkgTokenSpaceGuid.PcdAdtPointer|0x851000000
+   # A preloaded development RAM disk is carved out before DXE allocates guest RAM.
+-  gAppleSiliconPkgTokenSpaceGuid.PcdPreloadedRamdiskBase|0x860000000
++  gAppleSiliconPkgTokenSpaceGuid.PcdPreloadedRamdiskBase|0x8e0000000
+   gAppleSiliconPkgTokenSpaceGuid.PcdPreloadedRamdiskMaxSize|0x40000000
+   # Windows Boot Manager allocates low physical pages although Apple DRAM starts at
+   # 0x800000000. m1n1 aliases this IPA window to the high backing range below.
+diff --git a/Platform/iMac2021TwoPortPkg/iMac2021TwoPort.dsc b/Platform/iMac2021TwoPortPkg/iMac2021TwoPort.dsc
+index b7d13f3c34..9e02c3e490 100644
+--- a/Platform/iMac2021TwoPortPkg/iMac2021TwoPort.dsc
++++ b/Platform/iMac2021TwoPortPkg/iMac2021TwoPort.dsc
+@@ -36,7 +36,8 @@
+ 
+ [BuildOptions.common]
+   GCC:*_*_AARCH64_CC_FLAGS = -DSILICON_PLATFORM=8103
+-  *_*_*_CC_FLAGS = -D DISABLE_NEW_DEPRECATED_INTERFACES -D HAS_MEMCPY_INTRINSICS
++  *_*_*_CC_FLAGS = -D DISABLE_NEW_DEPRECATED_INTERFACES -D HAS_MEMCPY_INTRINSICS -D APPLE_RESERVE_ADT_CARVEOUTS
++  # APPLE_RESERVE_ADT_CARVEOUTS: reserve iBoot carve-outs inside RAM (research/J457_PHASE_A_CAPTURE.md)
+ 
+ [PcdsFixedAtBuild.common]
+   gAppleSiliconPkgTokenSpaceGuid.PcdSmbiosSystemModel|"iMac (24-inch, M1, 2021)"
+diff --git a/Silicon/Apple/T810XFamilyPkg/Library/MemoryInitPeiLib/MemoryInitPeiLib.c b/Silicon/Apple/T810XFamilyPkg/Library/MemoryInitPeiLib/MemoryInitPeiLib.c
+index 1791e4606f..78eba08325 100644
+--- a/Silicon/Apple/T810XFamilyPkg/Library/MemoryInitPeiLib/MemoryInitPeiLib.c
++++ b/Silicon/Apple/T810XFamilyPkg/Library/MemoryInitPeiLib/MemoryInitPeiLib.c
+@@ -336,6 +336,67 @@ EFI_STATUS EFIAPI MemoryPeim(IN EFI_PHYSICAL_ADDRESS UefiMemoryBase, IN UINT64 U
+ 
+ 
+ 
++#ifdef APPLE_RESERVE_ADT_CARVEOUTS
++  //
++  // Project Boot Camp (J457, iMac21,2): reserve every iBoot carve-out that falls inside
++  // system memory, so neither DXE nor the OS ever allocates memory a coprocessor owns.
++  // Phase A found 240 MiB of carve-outs at 0x860500000-0x86f518000 inside the guest RAM
++  // window (research/J457_PHASE_A_CAPTURE.md). The region that covers all of RAM is the
++  // OS RAM itself and is skipped. Compiled only when the platform DSC opts in.
++  //
++  {
++    dt_node_t  *CarveoutNode = dt_get ("/chosen/carveout-memory-map");
++    UINT64     RamBase       = PcdGet64 (PcdSystemMemoryBase);
++    UINT64     RamEnd        = RamBase + PcdGet64 (PcdSystemMemorySize);
++    UINTN      Reserved      = 0;
++
++    if (CarveoutNode == NULL) {
++      DEBUG ((DEBUG_ERROR, "MemoryInitPeiLib: /chosen/carveout-memory-map is missing\n"));
++      ASSERT (FALSE);
++      return EFI_NOT_FOUND;
++    }
++
++    for (UINT32 Id = 0; Id < 512; Id++) {
++      CHAR8   Name[24];
++      size_t  Length = 0;
++      UINT8   Bytes[16];
++      UINT64  Base;
++      UINT64  Size;
++      UINT64  Start;
++      UINT64  End;
++      UINT8   *Prop;
++
++      AsciiSPrint (Name, sizeof (Name), "region-id-%u", Id);
++      Prop = (UINT8 *)dt_node_prop (CarveoutNode, Name, &Length);
++      if ((Prop == NULL) || (Length < sizeof (Bytes))) {
++        continue;
++      }
++
++      for (UINTN Index = 0; Index < sizeof (Bytes); Index++) {
++        Bytes[Index] = Prop[Index];
++      }
++
++      Base = ((UINT64 *)Bytes)[0];
++      Size = ((UINT64 *)Bytes)[1];
++      if ((Size == 0) || ((Base <= RamBase) && (Base + Size >= RamEnd))) {
++        continue;
++      }
++
++      Start = MAX (Base, RamBase) & ~(UINT64)(EFI_PAGE_SIZE - 1);
++      End   = ALIGN_VALUE (MIN (Base + Size, RamEnd), EFI_PAGE_SIZE);
++      if (Start >= End) {
++        continue;
++      }
++
++      DEBUG ((DEBUG_INFO, "MemoryInitPeiLib: reserving carve-out %a 0x%llx-0x%llx\n", Name, Start, End));
++      ReserveMemoryRegion (Start, (UINT32)(End - Start));
++      Reserved++;
++    }
++
++    DEBUG ((DEBUG_INFO, "MemoryInitPeiLib: %u carve-out(s) reserved inside system memory\n", (UINT32)Reserved));
++  }
++#endif
++
+   //
+   // Reserve the window a preloaded RAMDisk is dropped into. Anything larger than a few
+   // tens of megabytes cannot travel inside the firmware volume - FvMain is decompressed

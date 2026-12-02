@@ -308,6 +308,11 @@ Every step that changes state has this block:
 Work in a private output directory on the MacBook Pro, for example `~/j457-phaseb/`. Logs can contain board
 identifiers: keep them private and run `scripts/privacy-scan.sh` before committing any derived file.
 
+> **Prerequisite (added 2026-12-02 after a failure on the MacBook Pro):** the debug host needs **Python 3.10–3.12**.
+> Apple's Command Line Tools Python is 3.9.6, and `run_uefi.py` then fails in upstream `virtual_display.py:84`
+> (`str | os.PathLike[str]`, PEP 604). Phase A worked on 3.9 only because it did not import that module. Install Python 3.12 from
+> python.org and create `proxyenv` with `python3.12 -m venv proxyenv`.
+
 ### B0.1: Host-only dry run (MacBook Pro), no iMac involvement
 
 ```sh

@@ -364,3 +364,8 @@ Five parallel research agents launched:
   the MacBook Pro; Phase B awaits owner review of docs/PHASE_B_PROCEDURE.md.
 - Phase B bundle rev2: step B2.3 compares against `build-output/m1-j457-capture/facts-chainloaded.json`, which was
   missing from the bundle (caught by lead before handing over). Added. Owner starting Phase B B0/B2 ("Yes, guide me").
+- Phase B on the MacBook Pro: `run_uefi.py --dry-run` failed with "unsupported operand type(s) for |". Reproduced locally
+  with Apple Python 3.9.6: upstream `virtual_display.py:84` uses PEP 604 syntax (needs 3.10+; upstream BUILD.md says
+  3.10–3.12). Our bundle tests had used Python 3.12, so they missed it. Fix: owner installs Python 3.12 (python.org) on the
+  MacBook Pro and rebuilds proxyenv. Prerequisite added to PHASE_B_PROCEDURE. Lesson: test bundles with the debug
+  host's actual Python version.

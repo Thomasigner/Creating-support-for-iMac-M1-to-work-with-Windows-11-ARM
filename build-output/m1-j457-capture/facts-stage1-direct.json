@@ -1,0 +1,914 @@
+{
+  "adt_built_sha256": "36a1fe3a0f005d998ce75bd310231990e5a35e005ed4025f89f1b7cb25d39a60",
+  "adt_built_size": "0x59818",
+  "adt_raw_sha256": "faf3dc98119e6778fdb50a8b7236ab0a065046733641498a049e753a06309dc6",
+  "adt_raw_size": "0x5c000",
+  "boot_args": {
+    "boot_flags": "0x0",
+    "cmdline": "",
+    "devtree": "0x32a4000",
+    "devtree_size": "0x5c000",
+    "machine_type": "0x0",
+    "mem_size": "0x1d59ac000",
+    "mem_size_actual": "0x200000000",
+    "phys_base": "0x802078000",
+    "revision": "0x2",
+    "top_of_kernel_data": "0x805a94000",
+    "version": "0x2",
+    "virt_base": "0x78000"
+  },
+  "bootargs_addr": "0x805a90088",
+  "bootargs_rev": "0x2",
+  "captured_utc": "2026-12-02T00:49:29.033334+00:00",
+  "carveout_memory_map": {
+    "AAPL,phandle": "0x8",
+    "region-id-1": [
+      "0x800000000",
+      "0x4000"
+    ],
+    "region-id-11": [
+      "0x800004000",
+      "0x30000"
+    ],
+    "region-id-14": [
+      "0x9daa24000",
+      "0xa90c000"
+    ],
+    "region-id-153": [
+      "0x1fc030000",
+      "0x4000"
+    ],
+    "region-id-154": [
+      "0x1fc034000",
+      "0x4000"
+    ],
+    "region-id-155": [
+      "0x1fc038000",
+      "0x4000"
+    ],
+    "region-id-158": [
+      "0x864004000",
+      "0x200000"
+    ],
+    "region-id-159": [
+      "0x86c090000",
+      "0x1000000"
+    ],
+    "region-id-16": [
+      "0x9fff34000",
+      "0x28000"
+    ],
+    "region-id-163": [
+      "0x86bc08000",
+      "0x40000"
+    ],
+    "region-id-164": [
+      "0x1fc000000",
+      "0x30000"
+    ],
+    "region-id-165": [
+      "0x86bc4c000",
+      "0x440000"
+    ],
+    "region-id-166": [
+      "0x1fc03c000",
+      "0x10000"
+    ],
+    "region-id-167": [
+      "0x864204000",
+      "0x7a00000"
+    ],
+    "region-id-168": [
+      "0x1fc04c000",
+      "0x374000"
+    ],
+    "region-id-17": [
+      "0x9fff04000",
+      "0x8000"
+    ],
+    "region-id-176": [
+      "0x86d0fc000",
+      "0x400000"
+    ],
+    "region-id-179": [
+      "0x86f4fc000",
+      "0x1c000"
+    ],
+    "region-id-18": [
+      "0x9fff0c000",
+      "0x28000"
+    ],
+    "region-id-180": [
+      "0x86d4fc000",
+      "0x2000000"
+    ],
+    "region-id-181": [
+      "0x86d094000",
+      "0x10000"
+    ],
+    "region-id-182": [
+      "0x86d0b4000",
+      "0x48000"
+    ],
+    "region-id-19": [
+      "0x860500000",
+      "0x2b14000"
+    ],
+    "region-id-190": [
+      "0x86d0a4000",
+      "0x10000"
+    ],
+    "region-id-2": [
+      "0x9e6e20000",
+      "0x19000000"
+    ],
+    "region-id-23": [
+      "0x864000000",
+      "0x4000"
+    ],
+    "region-id-24": [
+      "0x802078000",
+      "0x1d59ac000"
+    ],
+    "region-id-25": [
+      "0x801578000",
+      "0xb00000"
+    ],
+    "region-id-26": [
+      "0x800034000",
+      "0x1544000"
+    ],
+    "region-id-28": [
+      "0x800034000",
+      "0x1a0000"
+    ],
+    "region-id-29": [
+      "0x23df00000",
+      "0x20000"
+    ],
+    "region-id-31": [
+      "0x24ac00000",
+      "0x250000"
+    ],
+    "region-id-32": [
+      "0x23b500000",
+      "0x80000"
+    ],
+    "region-id-36": [
+      "0x23df00000",
+      "0x80000"
+    ],
+    "region-id-4": [
+      "0x9d7a2c000",
+      "0x1cf8000"
+    ],
+    "region-id-49": [
+      "0x800220000",
+      "0x704000"
+    ],
+    "region-id-5": [
+      "0x9d7a24000",
+      "0x8000"
+    ],
+    "region-id-50": [
+      "0x9e63f4000",
+      "0x300000"
+    ],
+    "region-id-52": [
+      "0x9fff78000",
+      "0x40000"
+    ],
+    "region-id-55": [
+      "0x9fff6c000",
+      "0x4000"
+    ],
+    "region-id-56": [
+      "0x9fff70000",
+      "0x4000"
+    ],
+    "region-id-57": [
+      "0x9e53f4000",
+      "0x1000000"
+    ],
+    "region-id-61": [
+      "0x8001d4000",
+      "0x28000"
+    ],
+    "region-id-62": [
+      "0x8001fc000",
+      "0x1c000"
+    ],
+    "region-id-63": [
+      "0x800218000",
+      "0x4000"
+    ],
+    "region-id-64": [
+      "0x80021c000",
+      "0x4000"
+    ],
+    "region-id-68": [
+      "0x9ffedc000",
+      "0x28000"
+    ],
+    "region-id-69": [
+      "0x9ffeac000",
+      "0x8000"
+    ],
+    "region-id-7": [
+      "0x9fffbc000",
+      "0x4000"
+    ],
+    "region-id-70": [
+      "0x9ffeb4000",
+      "0x28000"
+    ],
+    "region-id-73": [
+      "0x9da724000",
+      "0x300000"
+    ],
+    "region-id-74": [
+      "0x9d9724000",
+      "0x1000000"
+    ],
+    "region-id-76": [
+      "0x9fff60000",
+      "0xc000"
+    ],
+    "region-id-77": [
+      "0x9e6994000",
+      "0x48c000"
+    ],
+    "region-id-79": [
+      "0x9e687c000",
+      "0x118000"
+    ],
+    "region-id-8": [
+      "0x9fffb8000",
+      "0x4000"
+    ],
+    "region-id-80": [
+      "0x9ffe94000",
+      "0x18000"
+    ],
+    "region-id-81": [
+      "0x9fffc0000",
+      "0x40000"
+    ],
+    "region-id-90": [
+      "0x9fff5c000",
+      "0x4000"
+    ],
+    "region-id-94": [
+      "0x9e53f0000",
+      "0x4000"
+    ],
+    "region-id-95": [
+      "0x9e5330000",
+      "0xc0000"
+    ],
+    "region-id-96": [
+      "0x9ffe54000",
+      "0x40000"
+    ],
+    "region-id-97": [
+      "0x9ffe20000",
+      "0x34000"
+    ],
+    "region-id-98": [
+      "0x9e66f4000",
+      "0x188000"
+    ],
+    "region-name-id-1": "",
+    "region-name-id-11": "",
+    "region-name-id-14": "",
+    "region-name-id-153": "",
+    "region-name-id-154": "",
+    "region-name-id-155": "",
+    "region-name-id-158": "",
+    "region-name-id-159": "",
+    "region-name-id-16": "",
+    "region-name-id-163": "",
+    "region-name-id-164": "",
+    "region-name-id-165": "",
+    "region-name-id-166": "",
+    "region-name-id-167": "",
+    "region-name-id-168": "",
+    "region-name-id-17": "",
+    "region-name-id-176": "",
+    "region-name-id-179": "",
+    "region-name-id-18": "",
+    "region-name-id-180": "",
+    "region-name-id-181": "",
+    "region-name-id-182": "",
+    "region-name-id-19": "",
+    "region-name-id-190": "",
+    "region-name-id-2": "",
+    "region-name-id-23": "",
+    "region-name-id-24": "",
+    "region-name-id-25": "",
+    "region-name-id-26": "",
+    "region-name-id-28": "",
+    "region-name-id-29": "",
+    "region-name-id-31": "",
+    "region-name-id-32": "",
+    "region-name-id-36": "",
+    "region-name-id-4": "",
+    "region-name-id-49": "",
+    "region-name-id-5": "",
+    "region-name-id-50": "",
+    "region-name-id-52": "",
+    "region-name-id-55": "",
+    "region-name-id-56": "",
+    "region-name-id-57": "",
+    "region-name-id-61": "",
+    "region-name-id-62": "",
+    "region-name-id-63": "",
+    "region-name-id-64": "",
+    "region-name-id-68": "",
+    "region-name-id-69": "",
+    "region-name-id-7": "",
+    "region-name-id-70": "",
+    "region-name-id-73": "",
+    "region-name-id-74": "",
+    "region-name-id-76": "",
+    "region-name-id-77": "",
+    "region-name-id-79": "",
+    "region-name-id-8": "",
+    "region-name-id-80": "",
+    "region-name-id-81": "",
+    "region-name-id-90": "",
+    "region-name-id-94": "",
+    "region-name-id-95": "",
+    "region-name-id-96": "",
+    "region-name-id-97": "",
+    "region-name-id-98": ""
+  },
+  "chosen": {
+    "board-id": "0x2a",
+    "chip-id": "0x8103",
+    "dram-base": "0x800000000",
+    "dram-size": "0x200000000",
+    "firmware-version": "<256 bytes>",
+    "system-firmware-version": "mBoot-20457.41.3"
+  },
+  "cpus": "0x8",
+  "devices": {
+    "/arm-io/atc-phy0": {
+      "interrupts": "None",
+      "reg": [
+        [
+          "0x382a90000",
+          "0x4000"
+        ],
+        [
+          "0x382800000",
+          "0x4000"
+        ],
+        [
+          "0x383020000",
+          "0x4000"
+        ],
+        [
+          "0x383000000",
+          "0x4000"
+        ],
+        [
+          "0x383002000",
+          "0x4000"
+        ],
+        [
+          "0x383002200",
+          "0x4000"
+        ],
+        [
+          "0x383002800",
+          "0x4000"
+        ],
+        [
+          "0x383002a00",
+          "0x4000"
+        ],
+        [
+          "0x383007000",
+          "0x4000"
+        ],
+        [
+          "0x383000a00",
+          "0x4000"
+        ],
+        [
+          "0x383000800",
+          "0x4000"
+        ],
+        [
+          "0x38300d000",
+          "0x4000"
+        ],
+        [
+          "0x383014000",
+          "0x4000"
+        ],
+        [
+          "0x38300c000",
+          "0x4000"
+        ],
+        [
+          "0x383013000",
+          "0x4000"
+        ],
+        [
+          "0x38300b000",
+          "0x4000"
+        ],
+        [
+          "0x383012000",
+          "0x4000"
+        ],
+        [
+          "0x383009000",
+          "0x4000"
+        ],
+        [
+          "0x383010000",
+          "0x4000"
+        ],
+        [
+          "0x383001000",
+          "0x4000"
+        ],
+        [
+          "0x383050000",
+          "0x4000"
+        ],
+        [
+          "0x383050200",
+          "0x4000"
+        ],
+        [
+          "0x383054000",
+          "0x4000"
+        ],
+        [
+          "0x23d2bc000",
+          "0x2000"
+        ],
+        [
+          "0x380000000",
+          "0x1000000"
+        ],
+        [
+          "0x383045000",
+          "0x4000"
+        ],
+        [
+          "0x38300a000",
+          "0x4000"
+        ],
+        [
+          "0x383011000",
+          "0x4000"
+        ]
+      ]
+    },
+    "/arm-io/atc-phy1": {
+      "interrupts": "None",
+      "reg": [
+        [
+          "0x502a90000",
+          "0x4000"
+        ],
+        [
+          "0x502800000",
+          "0x4000"
+        ],
+        [
+          "0x503020000",
+          "0x4000"
+        ],
+        [
+          "0x503000000",
+          "0x4000"
+        ],
+        [
+          "0x503002000",
+          "0x4000"
+        ],
+        [
+          "0x503002200",
+          "0x4000"
+        ],
+        [
+          "0x503002800",
+          "0x4000"
+        ],
+        [
+          "0x503002a00",
+          "0x4000"
+        ],
+        [
+          "0x503007000",
+          "0x4000"
+        ],
+        [
+          "0x503000a00",
+          "0x4000"
+        ],
+        [
+          "0x503000800",
+          "0x4000"
+        ],
+        [
+          "0x50300d000",
+          "0x4000"
+        ],
+        [
+          "0x503014000",
+          "0x4000"
+        ],
+        [
+          "0x50300c000",
+          "0x4000"
+        ],
+        [
+          "0x503013000",
+          "0x4000"
+        ],
+        [
+          "0x50300b000",
+          "0x4000"
+        ],
+        [
+          "0x503012000",
+          "0x4000"
+        ],
+        [
+          "0x503009000",
+          "0x4000"
+        ],
+        [
+          "0x503010000",
+          "0x4000"
+        ],
+        [
+          "0x503001000",
+          "0x4000"
+        ],
+        [
+          "0x503050000",
+          "0x4000"
+        ],
+        [
+          "0x503050200",
+          "0x4000"
+        ],
+        [
+          "0x503054000",
+          "0x4000"
+        ],
+        [
+          "0x23d2bc000",
+          "0x2000"
+        ],
+        [
+          "0x500000000",
+          "0x1000000"
+        ],
+        [
+          "0x503045000",
+          "0x4000"
+        ],
+        [
+          "0x50300a000",
+          "0x4000"
+        ],
+        [
+          "0x503011000",
+          "0x4000"
+        ]
+      ]
+    },
+    "/arm-io/dart-usb0": {
+      "interrupts": [
+        "0x30d"
+      ],
+      "reg": [
+        [
+          "0x382f00000",
+          "0x4000"
+        ],
+        [
+          "0x382f80000",
+          "0x4000"
+        ]
+      ]
+    },
+    "/arm-io/dart-usb1": {
+      "interrupts": [
+        "0x35d"
+      ],
+      "reg": [
+        [
+          "0x502f00000",
+          "0x4000"
+        ],
+        [
+          "0x502f80000",
+          "0x4000"
+        ]
+      ]
+    },
+    "/arm-io/dcp": {
+      "interrupts": [
+        "0x1ac",
+        "0x1ab",
+        "0x1ae",
+        "0x1ad"
+      ],
+      "reg": [
+        [
+          "0x231c00000",
+          "0x6c000"
+        ],
+        [
+          "0x231850000",
+          "0x4000"
+        ]
+      ]
+    },
+    "/arm-io/disp0": {
+      "interrupts": [
+        "0x1b4",
+        "0x1c7",
+        "0x1b7",
+        "0x1b6",
+        "0x1b5",
+        "0x1bc",
+        "0x1b2",
+        "0x1c0",
+        "0x1bb"
+      ],
+      "reg": [
+        [
+          "0x230000000",
+          "0x3e8000"
+        ],
+        [
+          "0x231320000",
+          "0x4000"
+        ],
+        [
+          "0x231344000",
+          "0x4000"
+        ],
+        [
+          "0x231800000",
+          "0x800000"
+        ],
+        [
+          "0x23b3d0000",
+          "0x4000"
+        ],
+        [
+          "0x23b738000",
+          "0x1000"
+        ],
+        [
+          "0x23bc3c000",
+          "0x1000"
+        ]
+      ]
+    },
+    "/arm-io/uart0": {
+      "interrupts": [
+        "0x25d"
+      ],
+      "reg": [
+        [
+          "0x235200000",
+          "0x4000"
+        ]
+      ]
+    },
+    "/arm-io/usb-drd0": {
+      "interrupts": [
+        "0x309",
+        "0x30a",
+        "0x30b",
+        "0x30c",
+        "0x2e0"
+      ],
+      "reg": [
+        [
+          "0x382280000",
+          "0x11800"
+        ],
+        [
+          "0x382200000",
+          "0x4000"
+        ],
+        [
+          "0x38228c000",
+          "0x1800"
+        ],
+        [
+          "0x382a84000",
+          "0x4000"
+        ],
+        [
+          "0x382800000",
+          "0x4000"
+        ],
+        [
+          "0x382a80000",
+          "0x4000"
+        ],
+        [
+          "0x382000000",
+          "0x4000"
+        ],
+        [
+          "0x382080000",
+          "0x4000"
+        ],
+        [
+          "0x38228d000",
+          "0x4000"
+        ]
+      ]
+    },
+    "/arm-io/usb-drd1": {
+      "interrupts": [
+        "0x359",
+        "0x35a",
+        "0x35b",
+        "0x35c",
+        "0x330"
+      ],
+      "reg": [
+        [
+          "0x502280000",
+          "0x11800"
+        ],
+        [
+          "0x502200000",
+          "0x4000"
+        ],
+        [
+          "0x50228c000",
+          "0x1800"
+        ],
+        [
+          "0x502a84000",
+          "0x4000"
+        ],
+        [
+          "0x502800000",
+          "0x4000"
+        ],
+        [
+          "0x502a80000",
+          "0x4000"
+        ],
+        [
+          "0x502000000",
+          "0x4000"
+        ],
+        [
+          "0x502080000",
+          "0x4000"
+        ],
+        [
+          "0x50228d000",
+          "0x4000"
+        ]
+      ]
+    }
+  },
+  "label": "stage1-direct",
+  "m1n1_base": "0x805358000",
+  "memory_map": {
+    "AAPL,phandle": "0x7",
+    "AuxKC-bx": "ffffffffffffffffffffffffffffffff",
+    "AuxKC-entry": "ffffffffffffffffffffffffffffffff",
+    "AuxKC-le": "ffffffffffffffffffffffffffffffff",
+    "AuxKC-ro": "ffffffffffffffffffffffffffffffff",
+    "AuxKC-rw": "ffffffffffffffffffffffffffffffff",
+    "AuxKC-rx": "ffffffffffffffffffffffffffffffff",
+    "AuxKC-virt": "ffffffffffffffffffffffffffffffff",
+    "BootArgs": [
+      "0x805a90088",
+      "0x4000"
+    ],
+    "BootKC-bx": "ffffffffffffffffffffffffffffffff",
+    "BootKC-entry": "ffffffffffffffffffffffffffffffff",
+    "BootKC-le": "ffffffffffffffffffffffffffffffff",
+    "BootKC-ro": "ffffffffffffffffffffffffffffffff",
+    "BootKC-rw": "ffffffffffffffffffffffffffffffff",
+    "BootKC-rx": "ffffffffffffffffffffffffffffffff",
+    "BootKC-virt": "ffffffffffffffffffffffffffffffff",
+    "DeviceTree": [
+      "0x8052a4000",
+      "0x5c000"
+    ],
+    "Kernel-mach_header": [
+      "0x805358000",
+      "0x0"
+    ],
+    "MemoryMapReserved-0": [
+      "0x0",
+      "0x0"
+    ],
+    "MemoryMapReserved-1": [
+      "0x0",
+      "0x0"
+    ],
+    "MemoryMapReserved-10": [
+      "0x0",
+      "0x0"
+    ],
+    "MemoryMapReserved-11": [
+      "0x0",
+      "0x0"
+    ],
+    "MemoryMapReserved-12": [
+      "0x0",
+      "0x0"
+    ],
+    "MemoryMapReserved-13": [
+      "0x0",
+      "0x0"
+    ],
+    "MemoryMapReserved-14": [
+      "0x0",
+      "0x0"
+    ],
+    "MemoryMapReserved-15": [
+      "0x0",
+      "0x0"
+    ],
+    "MemoryMapReserved-2": [
+      "0x0",
+      "0x0"
+    ],
+    "MemoryMapReserved-3": [
+      "0x0",
+      "0x0"
+    ],
+    "MemoryMapReserved-4": [
+      "0x0",
+      "0x0"
+    ],
+    "MemoryMapReserved-5": [
+      "0x0",
+      "0x0"
+    ],
+    "MemoryMapReserved-6": [
+      "0x0",
+      "0x0"
+    ],
+    "MemoryMapReserved-7": [
+      "0x0",
+      "0x0"
+    ],
+    "MemoryMapReserved-8": [
+      "0x0",
+      "0x0"
+    ],
+    "MemoryMapReserved-9": [
+      "0x0",
+      "0x0"
+    ],
+    "SEPFW": [
+      "0x805478088",
+      "0x5d8000"
+    ],
+    "TrustCache": [
+      "0x805300000",
+      "0x58000"
+    ],
+    "kernel-only": "true",
+    "preoslog": [
+      "0x805a50088",
+      "0x40000"
+    ]
+  },
+  "proxyutils_heap_base": "0x81121c000",
+  "root": {
+    "compatible": [
+      "J457AP",
+      "iMac21,2",
+      "AppleARM"
+    ],
+    "model": "iMac21,2",
+    "target-sub-type": "J457AP",
+    "target-type": "J457"
+  },
+  "video": {
+    "base": "0x9daa24000",
+    "depth": "0x1001e",
+    "display": "0x1",
+    "height": "0x9d8",
+    "stride": "0x4600",
+    "width": "0x1180"
+  }
+}

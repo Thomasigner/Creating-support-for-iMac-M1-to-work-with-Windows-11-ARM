@@ -307,3 +307,15 @@ Five parallel research agents launched:
   This time verified **before** handing over: fresh copy + clean venv, Homebrew hidden from PATH (as on the MacBook Pro):
   all proxyclient modules import, scripts parse, port probing runs up to device detection. Also found: proxyclient
   runs `brew --prefix llvm` (2 s timeout) at import when Homebrew exists; harmless when Homebrew is absent.
+
+### Phase A captures completed (2026-12-02 UTC) → research/J457_PHASE_A_CAPTURE.md
+- Owner ran both captures from the MacBook Pro (rev2 bundle). Capture #1 (stub stage 1 proxy) and capture #2 (our J457
+  m1n1 chainloaded into RAM) both succeeded. **First code of ours running on this iMac: J457 m1n1 6a55d379.**
+- All A7 sanity checks pass (J457, 8 CPUs, 8 GiB, mBoot-20457.41.3, drd0/drd1/uart0 addresses+IRQs). Stub firmware
+  string not decoded by the script (open item).
+- Computed via hv_assisted_layout.c: firmware_base 0x8510b4000 (same as J313), **boot_args_base 0x853454000** (J313
+  0x8533e8000), guest ram_end 0x9d7a24000, ram_size 0x187a24000.
+- **Blocking finding:** 13 coprocessor carve-outs (240 MiB, 0x860500000–0x86f518000) lie inside the guest RAM window,
+  entirely within the provisional RAM-disk region. Neither the pinned hypervisor nor Mu excludes carve-outs. **No guest
+  launch on J457 until the layout moves the RAM disk and excludes carve-outs.**
+- facts-*.json committed to build-output/m1-j457-capture/ (privacy-scanned). Raw ADTs remain private on the debug host.

@@ -9,7 +9,8 @@
 | **M1 / increment 2: build-tooling platform switch** | `build-standalone.sh --platform j313\|j457` | **Full J457 release pipeline builds** (`dist/j457/release`, manifest validated); J313 byte-identical to M0; 37/37 tooling tests | 2026-11-30 |
 | **M1 / increment 3: hypervisor J457 target** | m1n1 `make PLATFORM=j457` | **J457 m1n1 builds** with its own launch target, ADT board check and fail-closed golden; 47/47 host tests; J313 code byte-identical (proved with pinned version tag) | 2026-11-30 |
 | **M1 / SMBIOS identity** | J457 firmware publishes iMac21,2 + All-in-One chassis | **Builds**; identity strings present in the J457 SMBIOS module; J313 byte-identical (tag-pinned) | 2026-11-30 |
-| M1 / next: J457 launch capture (needs the iMac booted into m1n1) | iMac21,2 | Not started: owner action required (docs/BOOT_TEST_PROCEDURE.md) | — |
+| **M1 / Phase A capture on the iMac** | stub stage 1 + **our J457 m1n1 chainloaded on hardware** | **Done**: all sanity checks pass; layout values computed; **blocking carve-out overlap found** ([research/J457_PHASE_A_CAPTURE.md](../research/J457_PHASE_A_CAPTURE.md)) | 2026-12-02 |
+| M1 / next: carve-out-safe J457 layout (move RAM disk, reserve carve-outs in Mu + hv) | iMac21,2 | Not started | — |
 
 ### SMBIOS identity (Mu `1b5714f0`, root `ac78165f`, patches mu/0004 + windows-on-m1/0004)
 

@@ -362,3 +362,5 @@ Five parallel research agents launched:
   builds, incl. `dist/j457/debug-off-ro`. Smoke-tested in a clean venv with Homebrew hidden: `run_uefi.py --help` shows
   `--target/--stop-before-start/--layout/--contract-output`, and the RO manifest validates "(NVMe read-only)". Not yet sent to
   the MacBook Pro; Phase B awaits owner review of docs/PHASE_B_PROCEDURE.md.
+- Phase B bundle rev2: step B2.3 compares against `build-output/m1-j457-capture/facts-chainloaded.json`, which was
+  missing from the bundle (caught by lead before handing over). Added. Owner starting Phase B B0/B2 ("Yes, guide me").

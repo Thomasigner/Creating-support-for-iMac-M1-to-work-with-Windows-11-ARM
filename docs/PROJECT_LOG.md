@@ -382,3 +382,16 @@ Five parallel research agents launched:
   (expected differences only: m1n1_base 0x805dc8000, adt_built_size 0x59790, top_of_kernel_data 0x80654c000).
 - B2.4 did not run: `--stop-before-start` was typed as `--stop-beforestart`; argparse rejected it before any device access, so
   no contract file exists. To redo B2.4 (no iMac state was changed by the failed command).
+
+### Phase B B2 completed on the iMac (2026-12-02): J457 launch contract captured ✅
+- Owner ran B2 (read-only m1n1 `dist/j457/debug-off-ro`, `run_uefi.py --target j457 --stop-before-start`).
+  Log ends `STOP-BEFORE-START: checkpoints 0-3 captured; guest NOT started`; no SPRR/entrypoint lines.
+- On hardware, verified: J457 live-layout guard OK; carve-out guard OK (64 carve-outs, none overlaps); 8 CPUs started;
+  PSCI + vGIC up; ANS/NVMe up with `READ-ONLY build, guest writes are refused` (namespace 239372 MiB); drd0 removed from the
+  guest ADT (cable plan correct); firmware at the predicted 0x8510b4000; boot args at 0x853454000.
+- Contract decoded (`build-output/m1-j457-phaseb/j457-contract.json`): 4 checkpoints; target J457; RAM 0x850000000+0x187a24000;
+  entry 0x8510b4000; args0 0x853454000; 8 MPIDRs; one IRQ route 857→857; 8 regions as predicted; CPU sysregs from cp1
+  (HACR 0x317000000014000, MDCR 0xf00, ACTLR 0x1c00) identical to J313's golden values.
+- Observation: stage-2 maps 0x850000000–0x9d7a24000 as RAM-HIGH (includes the coprocessor carve-out span), and also
+  0x9d9724000–0x9e6e20000 (DCP region). Known follow-up 2c; the guest is kept out by Mu's reservation.
+- Next: write `hv_launch_golden_j457.c` from this contract (engineering), then B1 (assisted boot to the UEFI shell).

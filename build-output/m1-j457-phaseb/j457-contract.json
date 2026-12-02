@@ -1,0 +1,1329 @@
+[
+  {
+    "adt": {
+      "sha256": "38e6d91a6102cb5b7390aafc6efa0433ea5224e8e3d6ad58e846d69e61abae21",
+      "size": "0x59790"
+    },
+    "boot": {
+      "args": [
+        "0x853454000",
+        "0x0",
+        "0x0",
+        "0x0"
+      ],
+      "guest_entry": "0x8510b4000",
+      "ram_base": "0x850000000",
+      "ram_size": "0x187a24000"
+    },
+    "checkpoint": 0,
+    "cpus": [
+      {
+        "actlr": "0xc00",
+        "amx_config": "0x100",
+        "apsts": "0x0",
+        "apvmkeyhi": "0x0",
+        "apvmkeylo": "0x0",
+        "hacr": "0x0",
+        "mdcr": "0x0",
+        "mdscr": "0x0",
+        "mpidr": "0x0"
+      },
+      {
+        "actlr": "0xc00",
+        "amx_config": "0x100",
+        "apsts": "0x0",
+        "apvmkeyhi": "0x0",
+        "apvmkeylo": "0x0",
+        "hacr": "0x0",
+        "mdcr": "0x0",
+        "mdscr": "0x0",
+        "mpidr": "0x1"
+      },
+      {
+        "actlr": "0xc00",
+        "amx_config": "0x100",
+        "apsts": "0x0",
+        "apvmkeyhi": "0x0",
+        "apvmkeylo": "0x0",
+        "hacr": "0x0",
+        "mdcr": "0x0",
+        "mdscr": "0x0",
+        "mpidr": "0x2"
+      },
+      {
+        "actlr": "0xc00",
+        "amx_config": "0x100",
+        "apsts": "0x0",
+        "apvmkeyhi": "0x0",
+        "apvmkeylo": "0x0",
+        "hacr": "0x0",
+        "mdcr": "0x0",
+        "mdscr": "0x0",
+        "mpidr": "0x3"
+      },
+      {
+        "actlr": "0xc00",
+        "amx_config": "0x100",
+        "apsts": "0x0",
+        "apvmkeyhi": "0x0",
+        "apvmkeylo": "0x0",
+        "hacr": "0x0",
+        "mdcr": "0x0",
+        "mdscr": "0x0",
+        "mpidr": "0x10100"
+      },
+      {
+        "actlr": "0xc00",
+        "amx_config": "0x100",
+        "apsts": "0x0",
+        "apvmkeyhi": "0x0",
+        "apvmkeylo": "0x0",
+        "hacr": "0x0",
+        "mdcr": "0x0",
+        "mdscr": "0x0",
+        "mpidr": "0x10101"
+      },
+      {
+        "actlr": "0xc00",
+        "amx_config": "0x100",
+        "apsts": "0x0",
+        "apvmkeyhi": "0x0",
+        "apvmkeylo": "0x0",
+        "hacr": "0x0",
+        "mdcr": "0x0",
+        "mdscr": "0x0",
+        "mpidr": "0x10102"
+      },
+      {
+        "actlr": "0xc00",
+        "amx_config": "0x100",
+        "apsts": "0x0",
+        "apvmkeyhi": "0x0",
+        "apvmkeylo": "0x0",
+        "hacr": "0x0",
+        "mdcr": "0x0",
+        "mdscr": "0x0",
+        "mpidr": "0x10103"
+      }
+    ],
+    "devices": {
+      "dart_base": "0x502f00000",
+      "display_base": "0x85f000000",
+      "display_height": 1600,
+      "display_stride": 10240,
+      "display_width": 2560,
+      "flags": 0,
+      "nvme_bar_base": "0x0",
+      "pci_ecam_base": "0x690000000",
+      "vuart_base": "0x235200000",
+      "xhci_base": "0x502280000"
+    },
+    "identity": {
+      "schema_revision": 1,
+      "target": "J457"
+    },
+    "irq_routes": [
+      {
+        "device": 0,
+        "flags": 1,
+        "physical_irq": 857,
+        "vintid": 857
+      }
+    ],
+    "mappings": [],
+    "regions": [
+      {
+        "base": "0x850000000",
+        "flags": 0,
+        "kind": 0,
+        "size": "0x187a24000"
+      },
+      {
+        "base": "0x850000000",
+        "flags": 0,
+        "kind": 1,
+        "size": "0x1000000"
+      },
+      {
+        "base": "0x8510b4000",
+        "flags": 0,
+        "kind": 2,
+        "size": "0x1d88000"
+      },
+      {
+        "base": "0x851000000",
+        "flags": 0,
+        "kind": 3,
+        "size": "0x5c000"
+      },
+      {
+        "base": "0x853454000",
+        "flags": 0,
+        "kind": 4,
+        "size": "0x4000"
+      },
+      {
+        "base": "0x85f000000",
+        "flags": 0,
+        "kind": 5,
+        "size": "0xfa0000"
+      },
+      {
+        "base": "0x8a0100000",
+        "flags": 0,
+        "kind": 6,
+        "size": "0x3ff00000"
+      },
+      {
+        "base": "0x850000000",
+        "flags": 1,
+        "kind": 7,
+        "size": "0x0"
+      }
+    ],
+    "sequence": 1
+  },
+  {
+    "adt": {
+      "sha256": "38e6d91a6102cb5b7390aafc6efa0433ea5224e8e3d6ad58e846d69e61abae21",
+      "size": "0x59790"
+    },
+    "boot": {
+      "args": [
+        "0x853454000",
+        "0x0",
+        "0x0",
+        "0x0"
+      ],
+      "guest_entry": "0x8510b4000",
+      "ram_base": "0x850000000",
+      "ram_size": "0x187a24000"
+    },
+    "checkpoint": 1,
+    "cpus": [
+      {
+        "actlr": "0x1c00",
+        "amx_config": "0x4000000000000100",
+        "apsts": "0x1",
+        "apvmkeyhi": "0x697665596f755570",
+        "apvmkeylo": "0x4e7672476f6e6147",
+        "hacr": "0x317000000014000",
+        "mdcr": "0xf00",
+        "mdscr": "0x8000",
+        "mpidr": "0x0"
+      },
+      {
+        "actlr": "0x1c00",
+        "amx_config": "0x4000000000000100",
+        "apsts": "0x1",
+        "apvmkeyhi": "0x697665596f755570",
+        "apvmkeylo": "0x4e7672476f6e6147",
+        "hacr": "0x317000000014000",
+        "mdcr": "0xf00",
+        "mdscr": "0x8000",
+        "mpidr": "0x1"
+      },
+      {
+        "actlr": "0x1c00",
+        "amx_config": "0x4000000000000100",
+        "apsts": "0x1",
+        "apvmkeyhi": "0x697665596f755570",
+        "apvmkeylo": "0x4e7672476f6e6147",
+        "hacr": "0x317000000014000",
+        "mdcr": "0xf00",
+        "mdscr": "0x8000",
+        "mpidr": "0x2"
+      },
+      {
+        "actlr": "0x1c00",
+        "amx_config": "0x4000000000000100",
+        "apsts": "0x1",
+        "apvmkeyhi": "0x697665596f755570",
+        "apvmkeylo": "0x4e7672476f6e6147",
+        "hacr": "0x317000000014000",
+        "mdcr": "0xf00",
+        "mdscr": "0x8000",
+        "mpidr": "0x3"
+      },
+      {
+        "actlr": "0x1c00",
+        "amx_config": "0x4000000000000100",
+        "apsts": "0x1",
+        "apvmkeyhi": "0x697665596f755570",
+        "apvmkeylo": "0x4e7672476f6e6147",
+        "hacr": "0x317000000014000",
+        "mdcr": "0xf00",
+        "mdscr": "0x8000",
+        "mpidr": "0x10100"
+      },
+      {
+        "actlr": "0x1c00",
+        "amx_config": "0x4000000000000100",
+        "apsts": "0x1",
+        "apvmkeyhi": "0x697665596f755570",
+        "apvmkeylo": "0x4e7672476f6e6147",
+        "hacr": "0x317000000014000",
+        "mdcr": "0xf00",
+        "mdscr": "0x8000",
+        "mpidr": "0x10101"
+      },
+      {
+        "actlr": "0x1c00",
+        "amx_config": "0x4000000000000100",
+        "apsts": "0x1",
+        "apvmkeyhi": "0x697665596f755570",
+        "apvmkeylo": "0x4e7672476f6e6147",
+        "hacr": "0x317000000014000",
+        "mdcr": "0xf00",
+        "mdscr": "0x8000",
+        "mpidr": "0x10102"
+      },
+      {
+        "actlr": "0x1c00",
+        "amx_config": "0x4000000000000100",
+        "apsts": "0x1",
+        "apvmkeyhi": "0x697665596f755570",
+        "apvmkeylo": "0x4e7672476f6e6147",
+        "hacr": "0x317000000014000",
+        "mdcr": "0xf00",
+        "mdscr": "0x8000",
+        "mpidr": "0x10103"
+      }
+    ],
+    "devices": {
+      "dart_base": "0x502f00000",
+      "display_base": "0x85f000000",
+      "display_height": 1600,
+      "display_stride": 10240,
+      "display_width": 2560,
+      "flags": 0,
+      "nvme_bar_base": "0x0",
+      "pci_ecam_base": "0x690000000",
+      "vuart_base": "0x235200000",
+      "xhci_base": "0x502280000"
+    },
+    "identity": {
+      "schema_revision": 1,
+      "target": "J457"
+    },
+    "irq_routes": [
+      {
+        "device": 0,
+        "flags": 1,
+        "physical_irq": 857,
+        "vintid": 857
+      }
+    ],
+    "mappings": [
+      {
+        "attributes": "0x3",
+        "ipa": "0xf00000000",
+        "pa": "0x0",
+        "size": "0x10000"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0xf10000000",
+        "pa": "0x0",
+        "size": "0x100000"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0xf20000000",
+        "pa": "0x0",
+        "size": "0x10000"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0x502280000",
+        "pa": "0x0",
+        "size": "0x4000"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0x235200000",
+        "pa": "0x0",
+        "size": "0x2000"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0x690000000",
+        "pa": "0x0",
+        "size": "0x100000"
+      }
+    ],
+    "regions": [
+      {
+        "base": "0x850000000",
+        "flags": 0,
+        "kind": 0,
+        "size": "0x187a24000"
+      },
+      {
+        "base": "0x850000000",
+        "flags": 0,
+        "kind": 1,
+        "size": "0x1000000"
+      },
+      {
+        "base": "0x8510b4000",
+        "flags": 0,
+        "kind": 2,
+        "size": "0x1d88000"
+      },
+      {
+        "base": "0x851000000",
+        "flags": 0,
+        "kind": 3,
+        "size": "0x5c000"
+      },
+      {
+        "base": "0x853454000",
+        "flags": 0,
+        "kind": 4,
+        "size": "0x4000"
+      },
+      {
+        "base": "0x85f000000",
+        "flags": 0,
+        "kind": 5,
+        "size": "0xfa0000"
+      },
+      {
+        "base": "0x8a0100000",
+        "flags": 0,
+        "kind": 6,
+        "size": "0x3ff00000"
+      },
+      {
+        "base": "0x850000000",
+        "flags": 1,
+        "kind": 7,
+        "size": "0x0"
+      }
+    ],
+    "sequence": 2
+  },
+  {
+    "adt": {
+      "sha256": "38e6d91a6102cb5b7390aafc6efa0433ea5224e8e3d6ad58e846d69e61abae21",
+      "size": "0x59790"
+    },
+    "boot": {
+      "args": [
+        "0x853454000",
+        "0x0",
+        "0x0",
+        "0x0"
+      ],
+      "guest_entry": "0x8510b4000",
+      "ram_base": "0x850000000",
+      "ram_size": "0x187a24000"
+    },
+    "checkpoint": 2,
+    "cpus": [
+      {
+        "actlr": "0x1c00",
+        "amx_config": "0x4000000000000100",
+        "apsts": "0x1",
+        "apvmkeyhi": "0x697665596f755570",
+        "apvmkeylo": "0x4e7672476f6e6147",
+        "hacr": "0x317000000014000",
+        "mdcr": "0xf00",
+        "mdscr": "0x8000",
+        "mpidr": "0x0"
+      },
+      {
+        "actlr": "0x1c00",
+        "amx_config": "0x4000000000000100",
+        "apsts": "0x1",
+        "apvmkeyhi": "0x697665596f755570",
+        "apvmkeylo": "0x4e7672476f6e6147",
+        "hacr": "0x317000000014000",
+        "mdcr": "0xf00",
+        "mdscr": "0x8000",
+        "mpidr": "0x1"
+      },
+      {
+        "actlr": "0x1c00",
+        "amx_config": "0x4000000000000100",
+        "apsts": "0x1",
+        "apvmkeyhi": "0x697665596f755570",
+        "apvmkeylo": "0x4e7672476f6e6147",
+        "hacr": "0x317000000014000",
+        "mdcr": "0xf00",
+        "mdscr": "0x8000",
+        "mpidr": "0x2"
+      },
+      {
+        "actlr": "0x1c00",
+        "amx_config": "0x4000000000000100",
+        "apsts": "0x1",
+        "apvmkeyhi": "0x697665596f755570",
+        "apvmkeylo": "0x4e7672476f6e6147",
+        "hacr": "0x317000000014000",
+        "mdcr": "0xf00",
+        "mdscr": "0x8000",
+        "mpidr": "0x3"
+      },
+      {
+        "actlr": "0x1c00",
+        "amx_config": "0x4000000000000100",
+        "apsts": "0x1",
+        "apvmkeyhi": "0x697665596f755570",
+        "apvmkeylo": "0x4e7672476f6e6147",
+        "hacr": "0x317000000014000",
+        "mdcr": "0xf00",
+        "mdscr": "0x8000",
+        "mpidr": "0x10100"
+      },
+      {
+        "actlr": "0x1c00",
+        "amx_config": "0x4000000000000100",
+        "apsts": "0x1",
+        "apvmkeyhi": "0x697665596f755570",
+        "apvmkeylo": "0x4e7672476f6e6147",
+        "hacr": "0x317000000014000",
+        "mdcr": "0xf00",
+        "mdscr": "0x8000",
+        "mpidr": "0x10101"
+      },
+      {
+        "actlr": "0x1c00",
+        "amx_config": "0x4000000000000100",
+        "apsts": "0x1",
+        "apvmkeyhi": "0x697665596f755570",
+        "apvmkeylo": "0x4e7672476f6e6147",
+        "hacr": "0x317000000014000",
+        "mdcr": "0xf00",
+        "mdscr": "0x8000",
+        "mpidr": "0x10102"
+      },
+      {
+        "actlr": "0x1c00",
+        "amx_config": "0x4000000000000100",
+        "apsts": "0x1",
+        "apvmkeyhi": "0x697665596f755570",
+        "apvmkeylo": "0x4e7672476f6e6147",
+        "hacr": "0x317000000014000",
+        "mdcr": "0xf00",
+        "mdscr": "0x8000",
+        "mpidr": "0x10103"
+      }
+    ],
+    "devices": {
+      "dart_base": "0x502f00000",
+      "display_base": "0x85f000000",
+      "display_height": 1600,
+      "display_stride": 10240,
+      "display_width": 2560,
+      "flags": 0,
+      "nvme_bar_base": "0x0",
+      "pci_ecam_base": "0x690000000",
+      "vuart_base": "0x235200000",
+      "xhci_base": "0x502280000"
+    },
+    "identity": {
+      "schema_revision": 1,
+      "target": "J457"
+    },
+    "irq_routes": [
+      {
+        "device": 0,
+        "flags": 1,
+        "physical_irq": 857,
+        "vintid": 857
+      }
+    ],
+    "mappings": [
+      {
+        "attributes": "0x3",
+        "ipa": "0xf00000000",
+        "pa": "0x0",
+        "size": "0x10000"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0xf10000000",
+        "pa": "0x0",
+        "size": "0x100000"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0xf20000000",
+        "pa": "0x0",
+        "size": "0x10000"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0x502280000",
+        "pa": "0x0",
+        "size": "0x4000"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0x235200000",
+        "pa": "0x0",
+        "size": "0x2000"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0x690000000",
+        "pa": "0x0",
+        "size": "0x100000"
+      },
+      {
+        "attributes": "0x100000001",
+        "ipa": "0x100000",
+        "pa": "0x8a01007fc",
+        "size": "0x3ff00000"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0x23b700270",
+        "pa": "0x0",
+        "size": "0x4"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0x23b700220",
+        "pa": "0x0",
+        "size": "0x4"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0x23b7001c8",
+        "pa": "0x0",
+        "size": "0x4"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0x23b7001c0",
+        "pa": "0x0",
+        "size": "0x4"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0x23d280098",
+        "pa": "0x0",
+        "size": "0x4"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0x23d280088",
+        "pa": "0x0",
+        "size": "0x4"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0x23b700420",
+        "pa": "0x0",
+        "size": "0x4"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0x23d280088",
+        "pa": "0x0",
+        "size": "0x4"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0x23d29c05c",
+        "pa": "0x0",
+        "size": "0x4"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0x23d29c044",
+        "pa": "0x0",
+        "size": "0x4"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0x23b754000",
+        "pa": "0x0",
+        "size": "0x20"
+      },
+      {
+        "attributes": "0x100000001",
+        "ipa": "0x200000000",
+        "pa": "0x2000007fc",
+        "size": "0x35200000"
+      },
+      {
+        "attributes": "0x100000001",
+        "ipa": "0x235204000",
+        "pa": "0x2352047fc",
+        "size": "0x64fc000"
+      },
+      {
+        "attributes": "0x100000002",
+        "ipa": "0x23b700000",
+        "pa": "0x23b700000",
+        "size": "0x1c0"
+      },
+      {
+        "attributes": "0x100000002",
+        "ipa": "0x23b7001c4",
+        "pa": "0x23b7001c4",
+        "size": "0x4"
+      },
+      {
+        "attributes": "0x100000002",
+        "ipa": "0x23b7001cc",
+        "pa": "0x23b7001cc",
+        "size": "0x54"
+      },
+      {
+        "attributes": "0x100000002",
+        "ipa": "0x23b700224",
+        "pa": "0x23b700224",
+        "size": "0x4c"
+      },
+      {
+        "attributes": "0x100000002",
+        "ipa": "0x23b700274",
+        "pa": "0x23b700274",
+        "size": "0x1ac"
+      },
+      {
+        "attributes": "0x100000002",
+        "ipa": "0x23b700424",
+        "pa": "0x23b700424",
+        "size": "0x3bdc"
+      },
+      {
+        "attributes": "0x100000001",
+        "ipa": "0x23b704000",
+        "pa": "0x23b7047fc",
+        "size": "0x50000"
+      },
+      {
+        "attributes": "0x100000002",
+        "ipa": "0x23b754020",
+        "pa": "0x23b754020",
+        "size": "0x3fe0"
+      },
+      {
+        "attributes": "0x100000001",
+        "ipa": "0x23b758000",
+        "pa": "0x23b7587fc",
+        "size": "0x1b28000"
+      },
+      {
+        "attributes": "0x100000002",
+        "ipa": "0x23d280000",
+        "pa": "0x23d280000",
+        "size": "0x88"
+      },
+      {
+        "attributes": "0x100000002",
+        "ipa": "0x23d28008c",
+        "pa": "0x23d28008c",
+        "size": "0xc"
+      },
+      {
+        "attributes": "0x100000002",
+        "ipa": "0x23d28009c",
+        "pa": "0x23d28009c",
+        "size": "0x3f64"
+      },
+      {
+        "attributes": "0x100000001",
+        "ipa": "0x23d284000",
+        "pa": "0x23d2847fc",
+        "size": "0x18000"
+      },
+      {
+        "attributes": "0x100000002",
+        "ipa": "0x23d29c000",
+        "pa": "0x23d29c000",
+        "size": "0x44"
+      },
+      {
+        "attributes": "0x100000002",
+        "ipa": "0x23d29c048",
+        "pa": "0x23d29c048",
+        "size": "0x14"
+      },
+      {
+        "attributes": "0x100000002",
+        "ipa": "0x23d29c060",
+        "pa": "0x23d29c060",
+        "size": "0x3fa0"
+      },
+      {
+        "attributes": "0x100000001",
+        "ipa": "0x23d2a0000",
+        "pa": "0x23d2a07fc",
+        "size": "0xc2d60000"
+      },
+      {
+        "attributes": "0x100000001",
+        "ipa": "0x380000000",
+        "pa": "0x3800007fc",
+        "size": "0x182280000"
+      },
+      {
+        "attributes": "0x100000001",
+        "ipa": "0x502284000",
+        "pa": "0x5022847fc",
+        "size": "0x18dd7c000"
+      },
+      {
+        "attributes": "0x100000001",
+        "ipa": "0x690100000",
+        "pa": "0x6901007fc",
+        "size": "0xeff00000"
+      },
+      {
+        "attributes": "0x100000001",
+        "ipa": "0x800000000",
+        "pa": "0x8000007fc",
+        "size": "0x2078000"
+      },
+      {
+        "attributes": "0x100000001",
+        "ipa": "0x850000000",
+        "pa": "0x8500007fc",
+        "size": "0x187a24000"
+      },
+      {
+        "attributes": "0x0",
+        "ipa": "0x9d7a24000",
+        "pa": "0x0",
+        "size": "0x1d00000"
+      },
+      {
+        "attributes": "0x100000001",
+        "ipa": "0x9d9724000",
+        "pa": "0x9d97247fc",
+        "size": "0xd6fc000"
+      },
+      {
+        "attributes": "0x0",
+        "ipa": "0x9e6e20000",
+        "pa": "0x0",
+        "size": "0x19000000"
+      },
+      {
+        "attributes": "0x100000001",
+        "ipa": "0x9ffe20000",
+        "pa": "0x9ffe207fc",
+        "size": "0x1e0000"
+      }
+    ],
+    "regions": [
+      {
+        "base": "0x850000000",
+        "flags": 0,
+        "kind": 0,
+        "size": "0x187a24000"
+      },
+      {
+        "base": "0x850000000",
+        "flags": 0,
+        "kind": 1,
+        "size": "0x1000000"
+      },
+      {
+        "base": "0x8510b4000",
+        "flags": 0,
+        "kind": 2,
+        "size": "0x1d88000"
+      },
+      {
+        "base": "0x851000000",
+        "flags": 0,
+        "kind": 3,
+        "size": "0x5c000"
+      },
+      {
+        "base": "0x853454000",
+        "flags": 0,
+        "kind": 4,
+        "size": "0x4000"
+      },
+      {
+        "base": "0x85f000000",
+        "flags": 0,
+        "kind": 5,
+        "size": "0xfa0000"
+      },
+      {
+        "base": "0x8a0100000",
+        "flags": 0,
+        "kind": 6,
+        "size": "0x3ff00000"
+      },
+      {
+        "base": "0x850000000",
+        "flags": 1,
+        "kind": 7,
+        "size": "0x0"
+      }
+    ],
+    "sequence": 3
+  },
+  {
+    "adt": {
+      "sha256": "38e6d91a6102cb5b7390aafc6efa0433ea5224e8e3d6ad58e846d69e61abae21",
+      "size": "0x59790"
+    },
+    "boot": {
+      "args": [
+        "0x853454000",
+        "0x0",
+        "0x0",
+        "0x0"
+      ],
+      "guest_entry": "0x8510b4000",
+      "ram_base": "0x850000000",
+      "ram_size": "0x187a24000"
+    },
+    "checkpoint": 3,
+    "cpus": [
+      {
+        "actlr": "0x1c00",
+        "amx_config": "0x4000000000000100",
+        "apsts": "0x1",
+        "apvmkeyhi": "0x697665596f755570",
+        "apvmkeylo": "0x4e7672476f6e6147",
+        "hacr": "0x317000000014000",
+        "mdcr": "0xf00",
+        "mdscr": "0x8000",
+        "mpidr": "0x0"
+      },
+      {
+        "actlr": "0x1c00",
+        "amx_config": "0x4000000000000100",
+        "apsts": "0x1",
+        "apvmkeyhi": "0x697665596f755570",
+        "apvmkeylo": "0x4e7672476f6e6147",
+        "hacr": "0x317000000014000",
+        "mdcr": "0xf00",
+        "mdscr": "0x8000",
+        "mpidr": "0x1"
+      },
+      {
+        "actlr": "0x1c00",
+        "amx_config": "0x4000000000000100",
+        "apsts": "0x1",
+        "apvmkeyhi": "0x697665596f755570",
+        "apvmkeylo": "0x4e7672476f6e6147",
+        "hacr": "0x317000000014000",
+        "mdcr": "0xf00",
+        "mdscr": "0x8000",
+        "mpidr": "0x2"
+      },
+      {
+        "actlr": "0x1c00",
+        "amx_config": "0x4000000000000100",
+        "apsts": "0x1",
+        "apvmkeyhi": "0x697665596f755570",
+        "apvmkeylo": "0x4e7672476f6e6147",
+        "hacr": "0x317000000014000",
+        "mdcr": "0xf00",
+        "mdscr": "0x8000",
+        "mpidr": "0x3"
+      },
+      {
+        "actlr": "0x1c00",
+        "amx_config": "0x4000000000000100",
+        "apsts": "0x1",
+        "apvmkeyhi": "0x697665596f755570",
+        "apvmkeylo": "0x4e7672476f6e6147",
+        "hacr": "0x317000000014000",
+        "mdcr": "0xf00",
+        "mdscr": "0x8000",
+        "mpidr": "0x10100"
+      },
+      {
+        "actlr": "0x1c00",
+        "amx_config": "0x4000000000000100",
+        "apsts": "0x1",
+        "apvmkeyhi": "0x697665596f755570",
+        "apvmkeylo": "0x4e7672476f6e6147",
+        "hacr": "0x317000000014000",
+        "mdcr": "0xf00",
+        "mdscr": "0x8000",
+        "mpidr": "0x10101"
+      },
+      {
+        "actlr": "0x1c00",
+        "amx_config": "0x4000000000000100",
+        "apsts": "0x1",
+        "apvmkeyhi": "0x697665596f755570",
+        "apvmkeylo": "0x4e7672476f6e6147",
+        "hacr": "0x317000000014000",
+        "mdcr": "0xf00",
+        "mdscr": "0x8000",
+        "mpidr": "0x10102"
+      },
+      {
+        "actlr": "0x1c00",
+        "amx_config": "0x4000000000000100",
+        "apsts": "0x1",
+        "apvmkeyhi": "0x697665596f755570",
+        "apvmkeylo": "0x4e7672476f6e6147",
+        "hacr": "0x317000000014000",
+        "mdcr": "0xf00",
+        "mdscr": "0x8000",
+        "mpidr": "0x10103"
+      }
+    ],
+    "devices": {
+      "dart_base": "0x502f00000",
+      "display_base": "0x85f000000",
+      "display_height": 1600,
+      "display_stride": 10240,
+      "display_width": 2560,
+      "flags": 0,
+      "nvme_bar_base": "0x0",
+      "pci_ecam_base": "0x690000000",
+      "vuart_base": "0x235200000",
+      "xhci_base": "0x502280000"
+    },
+    "identity": {
+      "schema_revision": 1,
+      "target": "J457"
+    },
+    "irq_routes": [
+      {
+        "device": 0,
+        "flags": 1,
+        "physical_irq": 857,
+        "vintid": 857
+      }
+    ],
+    "mappings": [
+      {
+        "attributes": "0x3",
+        "ipa": "0xf00000000",
+        "pa": "0x0",
+        "size": "0x10000"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0xf10000000",
+        "pa": "0x0",
+        "size": "0x100000"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0xf20000000",
+        "pa": "0x0",
+        "size": "0x10000"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0x502280000",
+        "pa": "0x0",
+        "size": "0x4000"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0x235200000",
+        "pa": "0x0",
+        "size": "0x2000"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0x690000000",
+        "pa": "0x0",
+        "size": "0x100000"
+      },
+      {
+        "attributes": "0x100000001",
+        "ipa": "0x100000",
+        "pa": "0x8a01007fc",
+        "size": "0x3ff00000"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0x23b700270",
+        "pa": "0x0",
+        "size": "0x4"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0x23b700220",
+        "pa": "0x0",
+        "size": "0x4"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0x23b7001c8",
+        "pa": "0x0",
+        "size": "0x4"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0x23b7001c0",
+        "pa": "0x0",
+        "size": "0x4"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0x23d280098",
+        "pa": "0x0",
+        "size": "0x4"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0x23d280088",
+        "pa": "0x0",
+        "size": "0x4"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0x23b700420",
+        "pa": "0x0",
+        "size": "0x4"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0x23d280088",
+        "pa": "0x0",
+        "size": "0x4"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0x23d29c05c",
+        "pa": "0x0",
+        "size": "0x4"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0x23d29c044",
+        "pa": "0x0",
+        "size": "0x4"
+      },
+      {
+        "attributes": "0x3",
+        "ipa": "0x23b754000",
+        "pa": "0x0",
+        "size": "0x20"
+      },
+      {
+        "attributes": "0x100000001",
+        "ipa": "0x200000000",
+        "pa": "0x2000007fc",
+        "size": "0x35200000"
+      },
+      {
+        "attributes": "0x100000001",
+        "ipa": "0x235204000",
+        "pa": "0x2352047fc",
+        "size": "0x64fc000"
+      },
+      {
+        "attributes": "0x100000002",
+        "ipa": "0x23b700000",
+        "pa": "0x23b700000",
+        "size": "0x1c0"
+      },
+      {
+        "attributes": "0x100000002",
+        "ipa": "0x23b7001c4",
+        "pa": "0x23b7001c4",
+        "size": "0x4"
+      },
+      {
+        "attributes": "0x100000002",
+        "ipa": "0x23b7001cc",
+        "pa": "0x23b7001cc",
+        "size": "0x54"
+      },
+      {
+        "attributes": "0x100000002",
+        "ipa": "0x23b700224",
+        "pa": "0x23b700224",
+        "size": "0x4c"
+      },
+      {
+        "attributes": "0x100000002",
+        "ipa": "0x23b700274",
+        "pa": "0x23b700274",
+        "size": "0x1ac"
+      },
+      {
+        "attributes": "0x100000002",
+        "ipa": "0x23b700424",
+        "pa": "0x23b700424",
+        "size": "0x3bdc"
+      },
+      {
+        "attributes": "0x100000001",
+        "ipa": "0x23b704000",
+        "pa": "0x23b7047fc",
+        "size": "0x50000"
+      },
+      {
+        "attributes": "0x100000002",
+        "ipa": "0x23b754020",
+        "pa": "0x23b754020",
+        "size": "0x3fe0"
+      },
+      {
+        "attributes": "0x100000001",
+        "ipa": "0x23b758000",
+        "pa": "0x23b7587fc",
+        "size": "0x1b28000"
+      },
+      {
+        "attributes": "0x100000002",
+        "ipa": "0x23d280000",
+        "pa": "0x23d280000",
+        "size": "0x88"
+      },
+      {
+        "attributes": "0x100000002",
+        "ipa": "0x23d28008c",
+        "pa": "0x23d28008c",
+        "size": "0xc"
+      },
+      {
+        "attributes": "0x100000002",
+        "ipa": "0x23d28009c",
+        "pa": "0x23d28009c",
+        "size": "0x3f64"
+      },
+      {
+        "attributes": "0x100000001",
+        "ipa": "0x23d284000",
+        "pa": "0x23d2847fc",
+        "size": "0x18000"
+      },
+      {
+        "attributes": "0x100000002",
+        "ipa": "0x23d29c000",
+        "pa": "0x23d29c000",
+        "size": "0x44"
+      },
+      {
+        "attributes": "0x100000002",
+        "ipa": "0x23d29c048",
+        "pa": "0x23d29c048",
+        "size": "0x14"
+      },
+      {
+        "attributes": "0x100000002",
+        "ipa": "0x23d29c060",
+        "pa": "0x23d29c060",
+        "size": "0x3fa0"
+      },
+      {
+        "attributes": "0x100000001",
+        "ipa": "0x23d2a0000",
+        "pa": "0x23d2a07fc",
+        "size": "0xc2d60000"
+      },
+      {
+        "attributes": "0x100000001",
+        "ipa": "0x380000000",
+        "pa": "0x3800007fc",
+        "size": "0x182280000"
+      },
+      {
+        "attributes": "0x100000001",
+        "ipa": "0x502284000",
+        "pa": "0x5022847fc",
+        "size": "0x18dd7c000"
+      },
+      {
+        "attributes": "0x100000001",
+        "ipa": "0x690100000",
+        "pa": "0x6901007fc",
+        "size": "0xeff00000"
+      },
+      {
+        "attributes": "0x100000001",
+        "ipa": "0x800000000",
+        "pa": "0x8000007fc",
+        "size": "0x2078000"
+      },
+      {
+        "attributes": "0x100000001",
+        "ipa": "0x850000000",
+        "pa": "0x8500007fc",
+        "size": "0x187a24000"
+      },
+      {
+        "attributes": "0x0",
+        "ipa": "0x9d7a24000",
+        "pa": "0x0",
+        "size": "0x1d00000"
+      },
+      {
+        "attributes": "0x100000001",
+        "ipa": "0x9d9724000",
+        "pa": "0x9d97247fc",
+        "size": "0xd6fc000"
+      },
+      {
+        "attributes": "0x0",
+        "ipa": "0x9e6e20000",
+        "pa": "0x0",
+        "size": "0x19000000"
+      },
+      {
+        "attributes": "0x100000001",
+        "ipa": "0x9ffe20000",
+        "pa": "0x9ffe207fc",
+        "size": "0x1e0000"
+      }
+    ],
+    "regions": [
+      {
+        "base": "0x850000000",
+        "flags": 0,
+        "kind": 0,
+        "size": "0x187a24000"
+      },
+      {
+        "base": "0x850000000",
+        "flags": 0,
+        "kind": 1,
+        "size": "0x1000000"
+      },
+      {
+        "base": "0x8510b4000",
+        "flags": 0,
+        "kind": 2,
+        "size": "0x1d88000"
+      },
+      {
+        "base": "0x851000000",
+        "flags": 0,
+        "kind": 3,
+        "size": "0x5c000"
+      },
+      {
+        "base": "0x853454000",
+        "flags": 0,
+        "kind": 4,
+        "size": "0x4000"
+      },
+      {
+        "base": "0x85f000000",
+        "flags": 0,
+        "kind": 5,
+        "size": "0xfa0000"
+      },
+      {
+        "base": "0x8a0100000",
+        "flags": 0,
+        "kind": 6,
+        "size": "0x3ff00000"
+      },
+      {
+        "base": "0x850000000",
+        "flags": 1,
+        "kind": 7,
+        "size": "0x0"
+      }
+    ],
+    "sequence": 4
+  }
+]

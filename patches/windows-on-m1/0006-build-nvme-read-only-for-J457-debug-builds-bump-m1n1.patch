@@ -1,0 +1,255 @@
+From f4d2c13c1b24f5248bb5afe850f6a83b3b529e24 Mon Sep 17 00:00:00 2001
+From: Project Boot Camp <bootcamp@localhost>
+Date: Tue, 1 Dec 2026 21:38:32 -0500
+Subject: [PATCH 6/7] build: --nvme-read-only for J457 debug builds; bump m1n1
+ to read-only vNVMe
+
+Phase B BL-1/C1. `build-standalone.sh --debug-build --platform j457
+--nvme-read-only` passes NVME_READ_ONLY=1 to all three m1n1 builds and
+publishes to its own profile directory (dist/j457/debug-off-ro, or
+debug-<mode>-ro), so a read-only image can never replace an installable
+one. The option is refused for j313 and for --release. MANIFEST.json of
+such a build records "nvme_read_only": true (artifact_manifest.py
+--nvme-read-only, accepted only for j457 debug); verify prints
+"(NVMe read-only)". Without the option the output is unchanged.
+
+m1n1_windows -> bootcamp/j457 58170fa5 (opt-in read-only virtual NVMe).
+---
+ m1n1_windows                |  2 +-
+ scripts/build-standalone.sh | 23 +++++++++--
+ tests/test_bootcamp_j457.py | 77 +++++++++++++++++++++++++++++++++++++
+ tools/artifact_manifest.py  | 11 +++++-
+ 4 files changed, 108 insertions(+), 5 deletions(-)
+
+diff --git a/m1n1_windows b/m1n1_windows
+index 2815cb187..58170fa5a 160000
+--- a/m1n1_windows
++++ b/m1n1_windows
+@@ -1 +1 @@
+-Subproject commit 2815cb187cd6cf14b1dca769d4bb86ea8412ebda
++Subproject commit 58170fa5a44525da6b9b65e230ce4efb460970d5
+diff --git a/scripts/build-standalone.sh b/scripts/build-standalone.sh
+index 2b2a6d458..64a165028 100755
+--- a/scripts/build-standalone.sh
++++ b/scripts/build-standalone.sh
+@@ -14,13 +14,14 @@ DEBUG=off
+ M1N1_DIAG=
+ APPLE_INPUT=on
+ PLATFORM_ID=j313
++NVME_READ_ONLY=0
+ VALIDATED_DARWIN_CLANG='Homebrew clang version 22.1.8'
+ 
+ usage() {
+     echo "usage: $0 [--release|--debug-build] [--check-python]" >&2
+     echo "          [--display none|physical|virtual|both] [--debug off|uart|full|monitor]" >&2
+     echo "          [--apple-input on|off]" >&2
+-    echo "          [--platform j313|j457]" >&2
++    echo "          [--platform j313|j457] [--nvme-read-only]" >&2
+     exit 2
+ }
+ 
+@@ -33,6 +34,7 @@ while [ "$#" -gt 0 ]; do
+         --debug) [ "$#" -ge 2 ] || usage; DEBUG=$2; shift 2 ;;
+         --apple-input) [ "$#" -ge 2 ] || usage; APPLE_INPUT=$2; shift 2 ;;
+         --platform) [ "$#" -ge 2 ] || usage; PLATFORM_ID=$2; shift 2 ;;
++        --nvme-read-only) NVME_READ_ONLY=1; shift ;;
+         -h|--help) usage ;;
+         *) usage ;;
+     esac
+@@ -93,6 +95,21 @@ if [ "$PROFILE" = release ] && { [ "$DISPLAY" != physical ] || [ "$DEBUG" != off
+     echo "release profile is fixed to --display physical --debug off; use --debug-build for diagnostics" >&2
+     exit 2
+ fi
++# Project Boot Camp: --nvme-read-only builds m1n1 with NVME_READ_ONLY=1 (the guest cannot
++# write the internal SSD). It is a J457 bring-up option: debug builds only, published to its
++# own profile directory (e.g. dist/j457/debug-off-ro) so it can never replace an
++# installable image.
++if [ "$NVME_READ_ONLY" = 1 ]; then
++    if [ "$PLATFORM_ID" != j457 ] || [ "$PROFILE" != debug ]; then
++        echo "--nvme-read-only requires --platform j457 --debug-build" >&2
++        exit 2
++    fi
++    ARTIFACT_PROFILE="$ARTIFACT_PROFILE-ro"
++    M1N1_PLATFORM_MAKE="$M1N1_PLATFORM_MAKE NVME_READ_ONLY=1"
++    MANIFEST_NVME_FLAG=" --nvme-read-only"
++else
++    MANIFEST_NVME_FLAG=
++fi
+ 
+ CONTAINER_MODE=${STANDALONE_BUILD_CONTAINER:-auto}
+ SKIP_MU=${STANDALONE_SKIP_MU:-0}
+@@ -241,7 +258,7 @@ python3 tools/pack_boot.py --stage0-m1n1 dist/$PLATFORM_ID/$ARTIFACT_PROFILE/m1n
+ PYTHONPATH=. python3 -c 'from pathlib import Path; from bootstrap_image import parse_bootstrap; from standalone_image import parse_image; outer, inner = parse_bootstrap(Path("dist/$PLATFORM_ID/$ARTIFACT_PROFILE/boot.bin").read_bytes()); nested, firmware = parse_image(inner); assert outer.flags == nested.flags; print("validated outer parse_bootstrap and nested parse_image")'
+ copy m1n1.macho and $FIRMWARE_NAME to dist/$PLATFORM_ID/$ARTIFACT_PROFILE
+ write dist/$PLATFORM_ID/$ARTIFACT_PROFILE/SHA256SUMS and dist/$PLATFORM_ID/$ARTIFACT_PROFILE/MANIFEST.json
+-python3 tools/artifact_manifest.py create ${MANIFEST_DIRTY:+--allow-dirty }--root <repository-root> --directory dist/$PLATFORM_ID/$ARTIFACT_PROFILE --profile $PROFILE$PLATFORM_FLAG
++python3 tools/artifact_manifest.py create ${MANIFEST_DIRTY:+--allow-dirty }--root <repository-root> --directory dist/$PLATFORM_ID/$ARTIFACT_PROFILE --profile $PROFILE$PLATFORM_FLAG$MANIFEST_NVME_FLAG
+ publish complete profile atomically to dist/$PLATFORM_ID/$ARTIFACT_PROFILE
+ EOF
+     exit 0
+@@ -373,7 +390,7 @@ fi
+ python3 "$ROOT/tools/artifact_manifest.py" create $MANIFEST_DIRTY \
+     --root "$ROOT" --directory "$DIST" --profile "$PROFILE" \
+     --display "$DISPLAY" --debug "$DEBUG" --compiler "$M1N1_COMPILER" --platform "$PLATFORM_ID" \
+-    boot.bin m1n1-stage0.bin m1n1-stage1.bin m1n1.macho "$FIRMWARE_NAME"
++    $MANIFEST_NVME_FLAG boot.bin m1n1-stage0.bin m1n1-stage1.bin m1n1.macho "$FIRMWARE_NAME"
+ 
+ BACKUP="$PROFILE_PARENT/.${PROFILE}.old.$$"
+ if [ -e "$FINAL_DIST" ]; then
+diff --git a/tests/test_bootcamp_j457.py b/tests/test_bootcamp_j457.py
+index 913720d42..ec6d45c0d 100644
+--- a/tests/test_bootcamp_j457.py
++++ b/tests/test_bootcamp_j457.py
+@@ -5,8 +5,10 @@ J313 behaviour is covered by the upstream tests; these pin the additive j457 pat
+ 
+ from pathlib import Path
+ import os
++import shutil
+ import subprocess
+ import sys
++import tempfile
+ import unittest
+ 
+ ROOT = Path(__file__).resolve().parents[1]
+@@ -63,6 +65,81 @@ class J457PlatformSwitchTests(unittest.TestCase):
+             self.assertEqual(result.returncode, 0, f"{platform}: {result.stderr}")
+ 
+ 
++class NvmeReadOnlyBuildTests(unittest.TestCase):
++    """Phase B C1: --nvme-read-only (m1n1 NVME_READ_ONLY=1), J457 debug builds only."""
++
++    def test_read_only_debug_build_uses_its_own_profile_and_make_flag(self):
++        result = dry_run("--debug-build", "--platform", "j457", "--nvme-read-only")
++        self.assertEqual(result.returncode, 0, result.stderr)
++        out = result.stdout
++        self.assertIn("mkdir -p dist/j457/debug-off-ro\n", out)
++        self.assertIn("--output dist/j457/debug-off-ro/boot.bin", out)
++        self.assertIn("--profile debug --platform j457 --nvme-read-only\n", out)
++        make_lines = [line for line in out.splitlines() if line.startswith("make -C m1n1_windows -j")]
++        self.assertEqual(len(make_lines), 3)
++        for line in make_lines:
++            self.assertIn("PLATFORM=j457 NVME_READ_ONLY=1", line)
++
++    def test_read_only_debug_uart_profile_directory(self):
++        result = dry_run("--debug-build", "--debug", "uart", "--platform", "j457", "--nvme-read-only")
++        self.assertEqual(result.returncode, 0, result.stderr)
++        self.assertIn("dist/j457/debug-uart-ro/m1n1.macho", result.stdout)
++
++    def test_read_only_is_refused_for_j313_and_for_release(self):
++        for args in (("--debug-build", "--nvme-read-only"),
++                     ("--release", "--platform", "j457", "--nvme-read-only"),
++                     ("--platform", "j457", "--nvme-read-only")):
++            with self.subTest(args=args):
++                result = dry_run(*args)
++                self.assertEqual(result.returncode, 2)
++                self.assertIn("--nvme-read-only requires --platform j457 --debug-build", result.stderr)
++
++    def test_normal_j457_debug_build_is_read_write(self):
++        out = dry_run("--debug-build", "--platform", "j457").stdout
++        self.assertIn("dist/j457/debug-off/boot.bin", out)
++        self.assertNotIn("NVME_READ_ONLY", out)
++        self.assertNotIn("debug-off-ro", out)
++
++    def test_manifest_records_read_only_only_for_j457_debug(self):
++        from artifact_manifest import ManifestError, create_manifest, verify_manifest
++
++        with tempfile.TemporaryDirectory() as directory:
++            root = Path(directory)
++            with self.assertRaisesRegex(ManifestError, "only for j457 debug"):
++                create_manifest(root, root, "debug", "physical", "off", ["boot.bin"],
++                                compiler="clang", platform="j313", nvme_read_only=True)
++            with self.assertRaisesRegex(ManifestError, "only for j457 debug"):
++                create_manifest(root, root, "release", "physical", "off", ["boot.bin"],
++                                compiler="clang", platform="j457", nvme_read_only=True)
++
++            git = ["git", "-C", str(root)]
++            subprocess.run(["git", "init", "-q", str(root)], check=True)
++            subprocess.run([*git, "config", "user.email", "test@example.invalid"], check=True)
++            subprocess.run([*git, "config", "user.name", "Test"], check=True)
++            (root / "config").mkdir()
++            shutil.copy(ROOT / "config/j457-guest-layout.json", root / "config")
++            subprocess.run([*git, "add", "config"], check=True)
++            subprocess.run([*git, "commit", "-qm", "layout"], check=True)
++            artifacts = root / "dist"
++            artifacts.mkdir()
++            (artifacts / "boot.bin").write_bytes(b"boot")
++            for read_only in (True, False):
++                path = create_manifest(root, artifacts, "debug", "physical", "off", ["boot.bin"],
++                                       compiler="clang", platform="j457",
++                                       nvme_read_only=read_only)
++                data = verify_manifest(path, expected_profile="debug")
++                self.assertEqual("nvme_read_only" in data, read_only)
++
++    def test_m1n1_read_only_flag_is_wired(self):
++        makefile = (ROOT / "m1n1_windows/Makefile").read_text()
++        self.assertIn("ifeq ($(NVME_READ_ONLY),1)\nCFLAGS += -DHV_NVME_READ_ONLY", makefile)
++        queue = (ROOT / "m1n1_windows/src/hv_nvme_queue.c").read_text()
++        self.assertIn("HV: NVMe write REFUSED (read-only build)", queue)
++        tests = (ROOT / "m1n1_windows/tests/run_host_tests.sh").read_text()
++        self.assertIn("hv_nvme_queue_ro_test", tests)
++        self.assertIn("hv_nvme_queue_rw_test", tests)
++
++
+ class J457LayoutFromPhaseATests(unittest.TestCase):
+     """Values derived from the on-device capture (research/J457_PHASE_A_CAPTURE.md)."""
+ 
+diff --git a/tools/artifact_manifest.py b/tools/artifact_manifest.py
+index d5b1553bc..43ab41cec 100644
+--- a/tools/artifact_manifest.py
++++ b/tools/artifact_manifest.py
+@@ -94,6 +94,7 @@ def create_manifest(
+     allow_dirty: bool = False,
+     artifact_roles: dict[str, str] | None = None,
+     platform: str = "j313",
++    nvme_read_only: bool = False,
+ ) -> Path:
+     root = root.resolve()
+     artifact_dir = artifact_dir.resolve()
+@@ -105,6 +106,8 @@ def create_manifest(
+         raise ManifestError("compiler identity is empty")
+     if platform not in PLATFORMS:
+         raise ManifestError(f"unsupported platform: {platform}")
++    if nvme_read_only and (platform != "j457" or profile != "debug"):
++        raise ManifestError("nvme_read_only is recorded only for j457 debug artifacts")
+     layout_path = root / "config" / PLATFORMS[platform]["layout"]
+     try:
+         layout = json.loads(layout_path.read_text(encoding="utf-8"))
+@@ -151,6 +154,9 @@ def create_manifest(
+         **revisions,
+         "artifacts": artifacts,
+     }
++    if nvme_read_only:
++        # Project Boot Camp: m1n1 built with NVME_READ_ONLY=1 (guest writes refused).
++        data["nvme_read_only"] = True
+     path = artifact_dir / "MANIFEST.json"
+     temporary = path.with_suffix(".json.new")
+     temporary.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+@@ -214,6 +220,7 @@ def main() -> int:
+     create.add_argument("--compiler", required=True)
+     create.add_argument("--allow-dirty", action="store_true")
+     create.add_argument("--platform", choices=sorted(PLATFORMS), default="j313")
++    create.add_argument("--nvme-read-only", action="store_true")
+     create.add_argument("artifacts", nargs="+")
+     verify = subparsers.add_parser("verify")
+     verify.add_argument("manifest", type=Path)
+@@ -235,6 +242,7 @@ def main() -> int:
+                     compiler=args.compiler,
+                     allow_dirty=args.allow_dirty,
+                     platform=args.platform,
++                    nvme_read_only=args.nvme_read_only,
+                 )
+             )
+         else:
+@@ -250,7 +258,8 @@ def main() -> int:
+                 args.manifest, args.profile, roles,
+                 expected_display=args.display, expected_debug=args.debug,
+             )
+-            print(f"validated {data['platform']} {data['profile']} artifacts")
++            suffix = " (NVMe read-only)" if data.get("nvme_read_only") is True else ""
++            print(f"validated {data['platform']} {data['profile']} artifacts{suffix}")
+     except ManifestError as error:
+         parser.error(str(error))
+     return 0
+-- 
+2.50.1 (Apple Git-155)
+

@@ -347,3 +347,14 @@ Five parallel research agents launched:
   (virtual display to the MacBook Pro instead).
 - **Correction:** J457_PHASE_A_CAPTURE.md said an assisted launch needs only `--layout`; it also needs C2 + C4. Also noted:
   assisted mode bypasses the m1n1 carve-out check. Doc corrected.
+
+### Phase B safety changes implemented (owner: "Yes, implement them")
+- Engineering agent implemented C1–C5; lead reviewed. m1n1 `58170fa5` (read-only vNVMe, `make NVME_READ_ONLY=1`), root
+  `f4d2c13c` (`--nvme-read-only` → dist/j457/debug-off-ro, manifest flag), root `0c655ba3` (run_uefi.py `--target j457`,
+  `--stop-before-start`, J457 live-layout guard, J457 carve-out guard; `tools/assisted_launch_guards.py`, 22 tests).
+  Patches m1n1_windows/0003, windows-on-m1/0006–0007.
+- Lead verification: refusal at `hv_nvme_queue.c:438-441` precedes the only backend write at `:456-459`. Re-ran
+  `hv_nvme_queue_ro_test`, `hv_nvme_queue_test`, `hv_carveout_check_test`, assisted-guard/J457/descriptor Python tests: all ok.
+- Agent-reported gates: 53/53 host tests; 138/138 Python tests; J313 dry-run 12/12 identical; `run_uefi.py --dry-run` 16/16
+  identical for defaults; J313 release with pinned m1n1 tag byte-identical to M0; J457 RO and normal debug builds validated.
+- Not tested on hardware. Next: rebuild the MacBook Pro bundle, owner reviews PHASE_B_PROCEDURE, then B2 → B1.

@@ -11,7 +11,8 @@
 | **M1 / SMBIOS identity** | J457 firmware publishes iMac21,2 + All-in-One chassis | **Builds**; identity strings present in the J457 SMBIOS module; J313 byte-identical (tag-pinned) | 2026-11-30 |
 | **M1 / Phase A capture on the iMac** | stub stage 1 + **our J457 m1n1 chainloaded on hardware** | **Done**: all sanity checks pass; layout values computed; **blocking carve-out overlap found** ([research/J457_PHASE_A_CAPTURE.md](../research/J457_PHASE_A_CAPTURE.md)) | 2026-12-02 |
 | **M1 / carve-out-safe J457 layout** | J457 Mu + m1n1 | **Done**: RAM disk 0x8e0000000, boot args 0x853454000, Mu reserves ADT carve-outs, m1n1 refuses overlapping launch; 48/48 host tests, 40/40 Python tests; J313 byte-identical (tag-pinned) | 2026-12-02 |
-| M1 / next: Phase B (J457 contract snapshot, assisted launch to Mu shell) | iMac21,2 + MacBook Pro | Not started: needs a new owner-approved procedure | — |
+| **M1 / Phase B safety changes (C1–C5)** | read-only vNVMe, `--target j457`, `--stop-before-start`, layout + carve-out guards | **Done in code**: 53/53 host tests, 138/138 Python tests, J313 dry-run 12/12, J313 tag-pinned byte-identical to M0, J457 RO + normal debug builds validated | 2026-12-02 |
+| M1 / next: run Phase B (B2 contract capture, then B1 assisted boot to UEFI shell) | iMac21,2 + MacBook Pro | Not started: owner-run (docs/PHASE_B_PROCEDURE.md) | — |
 
 ### SMBIOS identity (Mu `1b5714f0`, root `ac78165f`, patches mu/0004 + windows-on-m1/0004)
 

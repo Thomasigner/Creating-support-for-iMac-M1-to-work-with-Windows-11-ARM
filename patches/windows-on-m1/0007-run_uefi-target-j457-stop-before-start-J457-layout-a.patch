@@ -1,0 +1,561 @@
+From 0c655ba38f598be43466bd51af50076e95f6159a Mon Sep 17 00:00:00 2001
+From: Project Boot Camp <bootcamp@localhost>
+Date: Tue, 1 Dec 2026 21:38:32 -0500
+Subject: [PATCH 7/7] run_uefi: --target j457, --stop-before-start, J457 layout
+ and carve-out guards
+
+Phase B blockers BL-2..BL-4 and recommendation C5 for assisted launches.
+Defaults (--target j313, no stop) keep the J313 behaviour and output.
+
+- C2: --target j313|j457. pack_descriptor() takes a target (J457_TARGET =
+  0x3735344A "J457"; MPIDRs unchanged), so a J457 m1n1 accepts the
+  descriptor. --target j457 refuses, before any hardware access, a --layout
+  whose firmware_base/boot_args_base differ from config/j457-guest-layout.json.
+  launch_contract.py decodes the J457 target name.
+- C3: --stop-before-start (requires --contract-output) raises SystemExit(0)
+  from the pre-guest hook right after checkpoints 2 and 3. HV.start() runs
+  that hook after pt_update(), the ADT upload and fb_shutdown and before
+  SPRR/GXF and p.hv_start(), so no guest instruction executes.
+- C4 (j457): refuse unless the live firmware base, boot-args base and FD size
+  match the layout, before the descriptor is published or hv_init() runs.
+- C5 (j457): refuse if a /chosen/carveout-memory-map region overlaps the ADT,
+  firmware, boot args, framebuffer, RAM disk or low-memory backing, skipping
+  the region covering the whole guest window (hv_carveout_check.h semantics).
+
+Pure logic lives in tools/assisted_launch_guards.py; tests cover it with the
+Phase A carve-out capture.
+---
+ run_uefi.py                          |  55 ++++++-
+ tests/test_assisted_launch_guards.py | 225 +++++++++++++++++++++++++++
+ tools/assisted_launch_guards.py      | 116 ++++++++++++++
+ tools/j313_launch_descriptor.py      |   8 +-
+ tools/launch_contract.py             |   4 +-
+ 5 files changed, 404 insertions(+), 4 deletions(-)
+ create mode 100644 tests/test_assisted_launch_guards.py
+ create mode 100644 tools/assisted_launch_guards.py
+
+diff --git a/run_uefi.py b/run_uefi.py
+index 664cf5faa..9898f39c8 100644
+--- a/run_uefi.py
++++ b/run_uefi.py
+@@ -19,6 +19,10 @@ from guest_layout import DEFAULT_LAYOUT_PATH, load_layout
+ from launch_profile import parse_profile
+ from virtual_display import FrameReceiver, VirtualDisplayConfig
+ from hang_telemetry import TelemetryRecorder
++from tools.assisted_launch_guards import (
++    check_live_layout, check_target_layout, find_carveout_overlap, layout_fixed_regions,
++    parse_carveouts,
++)
+ 
+ ap = argparse.ArgumentParser()
+ ap.add_argument("payload", nargs="?", type=pathlib.Path)
+@@ -62,10 +66,26 @@ ap.add_argument("--wdt-cpu", type=int, choices=range(8), default=None,
+                      "for an eight-core guest; a reserved CPU must not also be enabled in MADT.")
+ ap.add_argument("--contract-output", type=pathlib.Path,
+                 help="write four CRC-framed launch-contract checkpoints")
++# Project Boot Camp (J457 iMac21,2) options. The defaults keep the J313 behaviour.
++ap.add_argument("--target", choices=("j313", "j457"), default="j313",
++                help="launch-descriptor target that the chainloaded m1n1 was built for. j457 "
++                     "also refuses to launch unless the live firmware/boot-args addresses equal "
++                     "the layout and no ADT carve-out overlaps a fixed guest region")
++ap.add_argument("--stop-before-start", action="store_true",
++                help="capture launch-contract checkpoints 0-3, then exit before the first guest "
++                     "instruction (requires --contract-output)")
+ args = ap.parse_args()
++if args.stop_before_start and not args.contract_output:
++    ap.error("--stop-before-start requires --contract-output")
+ profile = parse_profile("assisted", args.display_mode, args.debug_mode)
+ 
+ layout = load_layout(args.layout)
++if args.target == "j457":
++    j457_layout = load_layout(pathlib.Path(__file__).resolve().parent / "config/j457-guest-layout.json")
++    layout_errors = check_target_layout(args.target, layout, j457_layout)
++    if layout_errors:
++        sys.exit(f"--target j457 needs the J457 guest layout; {args.layout}: "
++                 + "; ".join(layout_errors))
+ defaults = {
+     "phys_base": layout.phys_base,
+     "ramdisk_base": layout.ramdisk_base,
+@@ -127,7 +147,7 @@ from m1n1.proxy import *
+ from m1n1.proxyutils import *
+ from m1n1.utils import *
+ from m1n1.hv import HV, TraceMode
+-from tools.j313_launch_descriptor import pack_descriptor
++from tools.j313_launch_descriptor import TARGETS, pack_descriptor
+ from tools.launch_contract import encode_record
+ 
+ iface = UartInterface()
+@@ -162,6 +182,31 @@ if hasattr(u.adt["chosen"]["memory-map"], "preoslog"):
+ bootargs_off = align(len(payload_bytes)) + align(sepfw_size) + preoslog_size
+ bootargs_base = guest_base + bootargs_off
+ mem_top = u.ba.phys_base + u.ba.mem_size
++if args.target == "j457":
++    # BL-4: Mu has firmware_base and PcdBootArgsPointer baked in. Refuse before anything is
++    # published to m1n1 or hv_init() runs if the live arithmetic disagrees with the layout.
++    live_errors = check_live_layout(guest_base=guest_base, bootargs_base=bootargs_base,
++                                    firmware_size=len(payload_bytes), layout=layout)
++    if live_errors:
++        sys.exit(f"live layout differs from {args.layout}: " + "; ".join(live_errors)
++                 + "; Mu has these addresses baked in")
++    print(f"J457 live layout check: firmware 0x{guest_base:x}, boot args 0x{bootargs_base:x}: OK")
++    # C5: the same carve-out gate as the standalone VALIDATE stage (hv_carveout_check.h).
++    try:
++        carveout_props = u.adt["/chosen/carveout-memory-map"]._properties
++    except KeyError:
++        sys.exit("refusing launch: /chosen/carveout-memory-map is missing from the ADT")
++    carveouts = parse_carveouts(carveout_props)
++    fixed_regions = layout_fixed_regions(
++        layout, fb_base=fb.base, fb_size=fb.size,
++        ramdisk_base=args.ramdisk_base, ramdisk_size=args.ramdisk_max_size,
++        low_mem_pa=args.low_mem_backing, low_mem_size=args.low_mem_size)
++    overlap = find_carveout_overlap(carveouts, fixed_regions, args.phys_base, mem_top)
++    if overlap is not None:
++        (c_name, c_base, c_size), (r_name, r_base, r_size) = overlap
++        sys.exit(f"refusing launch: carve-out {c_name} 0x{c_base:x}+0x{c_size:x} overlaps "
++                 f"{r_name} 0x{r_base:x}+0x{r_size:x}")
++    print(f"J457 carve-out check: {len(carveouts)} carve-outs, none overlaps a fixed guest region")
+ adt_blob = u.adt.build()
+ uart_base = u.adt["/arm-io/uart0"].get_reg(0)[0]
+ dart_base = u.adt["/arm-io/dart-usb1"].get_reg(0)[0]
+@@ -184,6 +229,7 @@ descriptor = pack_descriptor(
+              fb.base, fb.width, fb.height, fb.stride, 0),
+     adt_size=len(adt_blob),
+     adt_digest=hashlib.sha256(adt_blob).digest(),
++    target=TARGETS[args.target],
+ )
+ launch_contract_available = True
+ try:
+@@ -199,7 +245,7 @@ except ProxyCommandError:
+           "checkpoint publication disabled for this A/B")
+ else:
+     if not launch_descriptor_accepted:
+-        raise RuntimeError("m1n1 rejected the J313 launch descriptor")
++        raise RuntimeError(f"m1n1 rejected the {args.target.upper()} launch descriptor")
+ 
+ if args.contract_output:
+     args.contract_output.parent.mkdir(parents=True, exist_ok=True)
+@@ -373,6 +419,11 @@ def configure_display_consumers():
+         print(f"Asynchronous framebuffer stream enabled: {fb.size / (1 << 20):.2f} MiB/frame")
+     capture_contract(2, 3)
+     capture_contract(3, 4)
++    if args.stop_before_start:
++        # Raised inside HV.start(): after pt_update(), the ADT upload and fb_shutdown, but
++        # before SPRR/GXF are enabled and before p.hv_start(), so no guest instruction runs.
++        print("STOP-BEFORE-START: checkpoints 0-3 captured; guest NOT started")
++        raise SystemExit(0)
+ 
+ hv.pre_guest_start = configure_display_consumers
+ 
+diff --git a/tests/test_assisted_launch_guards.py b/tests/test_assisted_launch_guards.py
+new file mode 100644
+index 000000000..5269ef49f
+--- /dev/null
++++ b/tests/test_assisted_launch_guards.py
+@@ -0,0 +1,225 @@
++"""Project Boot Camp: hardware-free guards for assisted J457 launches (run_uefi.py).
++
++C2 (descriptor target), C3 (--stop-before-start wiring), C4 (live vs layout addresses) and
++C5 (carve-out overlap, mirroring m1n1_windows/src/hv_carveout_check.h).
++"""
++
++from pathlib import Path
++import struct
++import subprocess
++import sys
++import unittest
++
++ROOT = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(ROOT))
++
++from guest_layout import load_layout  # noqa: E402
++from tools.assisted_launch_guards import (  # noqa: E402
++    check_live_layout,
++    check_target_layout,
++    find_carveout_overlap,
++    layout_fixed_regions,
++    parse_carveouts,
++)
++from tools.j313_launch_descriptor import J313_MPIDRS, J457_TARGET, pack_descriptor  # noqa: E402
++
++J457 = load_layout(ROOT / "config/j457-guest-layout.json")
++J313 = load_layout(ROOT / "config/j313-guest-layout.json")
++GUEST_WINDOW = (0x850000000, 0x9D7A24000)  # phys_base .. ba.phys_base + ba.mem_size
++
++# /chosen/carveout-memory-map entries captured on J457 (research/J457_PHASE_A_CAPTURE.md):
++# the 13 coprocessor regions inside the guest window, the OS-RAM region 24, and some outside.
++CAPTURED = {
++    "AAPL,phandle": 8,
++    "region-id-1": (0x800000000, 0x4000),
++    "region-id-14": (0x9DAA24000, 0xA90C000),
++    "region-id-19": (0x860500000, 0x2B14000),
++    "region-id-23": (0x864000000, 0x4000),
++    "region-id-24": (0x802078000, 0x1D59AC000),
++    "region-id-158": (0x864004000, 0x200000),
++    "region-id-159": (0x86C090000, 0x1000000),
++    "region-id-163": (0x86BC08000, 0x40000),
++    "region-id-165": (0x86BC4C000, 0x440000),
++    "region-id-167": (0x864204000, 0x7A00000),
++    "region-id-176": (0x86D0FC000, 0x400000),
++    "region-id-179": (0x86F4FC000, 0x1C000),
++    "region-id-180": (0x86D4FC000, 0x2000000),
++    "region-id-181": (0x86D094000, 0x10000),
++    "region-id-182": (0x86D0B4000, 0x48000),
++    "region-id-190": (0x86D0A4000, 0x10000),
++    "name": "carveout-memory-map",
++}
++
++
++def regions_for(layout, **overrides):
++    values = dict(
++        fb_base=layout.virtual_fb_base, fb_size=layout.virtual_fb_size,
++        ramdisk_base=layout.ramdisk_base, ramdisk_size=layout.ramdisk_max_size,
++        low_mem_pa=layout.low_mem_pa, low_mem_size=layout.low_mem_size,
++    )
++    values.update(overrides)
++    return layout_fixed_regions(layout, **values)
++
++
++class DescriptorTargetTests(unittest.TestCase):
++    COMMON = dict(
++        boot=(0x850000000, 0x187A24000, 0x8510B4000, (0x853454000, 0, 0, 0)),
++        regions=[(0, 0, 0x850000000, 0x187A24000)],
++        devices=(0x690000000, 0, 0x502280000, 0x502F00000, 0x235200000,
++                 0x85F000000, 2560, 1600, 10240, 0),
++        adt_size=0x59818,
++        adt_digest=bytes(range(32)),
++    )
++
++    def test_default_target_is_unchanged_j313(self):
++        self.assertEqual(struct.unpack_from("<I", pack_descriptor(**self.COMMON), 0)[0], 0x3331334A)
++
++    def test_j457_target_changes_only_the_target_word(self):
++        j313 = pack_descriptor(**self.COMMON)
++        j457 = pack_descriptor(**self.COMMON, target=J457_TARGET)
++        self.assertEqual(J457_TARGET, 0x3735344A)
++        self.assertEqual(struct.pack("<I", J457_TARGET), b"J457")
++        self.assertEqual(struct.unpack_from("<I", j457, 0)[0], J457_TARGET)
++        self.assertEqual(j313[4:], j457[4:])
++        self.assertEqual(struct.unpack_from("<8Q", j457, 504), J313_MPIDRS)
++
++    def test_unknown_target_is_rejected(self):
++        with self.assertRaisesRegex(ValueError, "unknown launch target"):
++            pack_descriptor(**self.COMMON, target=0x12345678)
++
++
++class TargetLayoutTests(unittest.TestCase):
++    def test_j313_target_accepts_any_layout(self):
++        self.assertEqual(check_target_layout("j313", J313, J457), [])
++
++    def test_j457_target_rejects_the_j313_layout(self):
++        errors = check_target_layout("j457", J313, J457)
++        self.assertEqual(len(errors), 1)
++        self.assertIn("boot_args_base 0x8533e8000 is not the J457 value 0x853454000", errors[0])
++
++    def test_j457_target_accepts_the_j457_layout(self):
++        self.assertEqual(check_target_layout("j457", J457, J457), [])
++
++
++class LiveLayoutTests(unittest.TestCase):
++    def test_captured_j457_values_pass(self):
++        self.assertEqual(check_live_layout(guest_base=0x8510B4000, bootargs_base=0x853454000,
++                                           firmware_size=0x1D88000, layout=J457), [])
++
++    def test_moved_boot_args_are_refused(self):
++        # J313-sized SEPFW: the boot args land where the J313 Mu expects them, not J457's.
++        errors = check_live_layout(guest_base=0x8510B4000, bootargs_base=0x8533E8000,
++                                   firmware_size=0x1D88000, layout=J457)
++        self.assertEqual(errors, ["boot args 0x8533e8000 (layout 0x853454000)"])
++
++    def test_moved_firmware_and_oversized_payload_are_refused(self):
++        errors = check_live_layout(guest_base=0x8510B8000, bootargs_base=0x853454000,
++                                   firmware_size=J457.firmware_max_size + 1, layout=J457)
++        self.assertEqual(len(errors), 2)
++        self.assertIn("firmware base 0x8510b8000", errors[0])
++        self.assertIn("firmware size", errors[1])
++
++
++class CarveoutTests(unittest.TestCase):
++    def test_parse_accepts_tuples_bytes_and_hex_strings_and_skips_other_properties(self):
++        parsed = parse_carveouts({
++            "region-id-10": struct.pack("<QQ", 0x1000, 0x2000),
++            "region-id-2": ["0x3000", "0x10"],
++            "region-id-3": (0x5000, 0x20),
++            "region-id-x": (1, 2),
++            "region-id-4": b"short",
++            "AAPL,phandle": 8,
++        })
++        self.assertEqual(parsed, [("region-id-2", 0x3000, 0x10), ("region-id-3", 0x5000, 0x20),
++                                  ("region-id-10", 0x1000, 0x2000)])
++
++    def test_captured_j457_map_is_clear_of_the_j457_layout(self):
++        carveouts = parse_carveouts(CAPTURED)
++        self.assertEqual(len(carveouts), 16)
++        self.assertIsNone(find_carveout_overlap(carveouts, regions_for(J457), *GUEST_WINDOW))
++
++    def test_captured_j457_map_overlaps_the_j313_ramdisk(self):
++        # Phase A finding: the J313-derived RAM disk window covers all 13 carve-outs.
++        overlap = find_carveout_overlap(parse_carveouts(CAPTURED), regions_for(J313), *GUEST_WINDOW)
++        self.assertIsNotNone(overlap)
++        carveout, region = overlap
++        self.assertEqual(region[0], "ramdisk")
++        self.assertEqual(carveout[0], "region-id-19")
++
++    def test_os_ram_region_covering_the_window_is_skipped(self):
++        carveouts = [("region-id-24", 0x802078000, 0x1D59AC000)]
++        self.assertIsNone(find_carveout_overlap(carveouts, regions_for(J457), *GUEST_WINDOW))
++        # Same region but not covering the whole window: it is a real overlap.
++        self.assertIsNotNone(find_carveout_overlap(carveouts, regions_for(J457),
++                                                   GUEST_WINDOW[0], GUEST_WINDOW[1] + 0x4000))
++
++    def test_each_fixed_region_is_checked(self):
++        for name, base, size in regions_for(J457):
++            with self.subTest(region=name):
++                overlap = find_carveout_overlap([("region-id-99", base + size - 0x4000, 0x4000)],
++                                                regions_for(J457), *GUEST_WINDOW)
++                self.assertIsNotNone(overlap)
++                self.assertEqual(overlap[1][0], name)
++
++    def test_adjacent_and_empty_ranges_do_not_overlap(self):
++        regions = [("firmware", 0x8510B4000, 0x1E00000)]
++        self.assertIsNone(find_carveout_overlap([("a", 0x8510B0000, 0x4000)], regions, *GUEST_WINDOW))
++        self.assertIsNone(find_carveout_overlap([("b", 0x852EB4000, 0x4000)], regions, *GUEST_WINDOW))
++        self.assertIsNone(find_carveout_overlap([("c", 0x8510B4000, 0)], regions, *GUEST_WINDOW))
++
++    def test_fixed_regions_match_the_standalone_check_order(self):
++        source = (ROOT / "m1n1_windows/src/hv_autonomous_runtime.c").read_text()
++        self.assertIn('{"adt", "firmware", "boot-args",', source)
++        self.assertIn('"framebuffer", "ramdisk", "low-mem"}', source)
++        self.assertEqual([name for name, _, _ in regions_for(J457)],
++                         ["adt", "firmware", "boot-args", "framebuffer", "ramdisk", "low-mem"])
++
++
++class RunUefiWiringTests(unittest.TestCase):
++    def dry_run(self, *args):
++        return subprocess.run([sys.executable, str(ROOT / "run_uefi.py"), "--dry-run", *args],
++                              cwd=ROOT, text=True, capture_output=True, check=False)
++
++    def test_j457_target_with_the_j457_layout_passes_the_dry_run(self):
++        result = self.dry_run("--target", "j457", "--layout", "config/j457-guest-layout.json",
++                              "--low-mem", "--display-mode", "none")
++        self.assertEqual(result.returncode, 0, result.stderr)
++
++    def test_j457_target_with_the_default_layout_is_refused_before_hardware(self):
++        result = self.dry_run("--target", "j457")
++        self.assertNotEqual(result.returncode, 0)
++        self.assertIn("--target j457 needs the J457 guest layout", result.stderr)
++
++    def test_stop_before_start_requires_a_contract_file(self):
++        result = self.dry_run("--stop-before-start")
++        self.assertEqual(result.returncode, 2)
++        self.assertIn("--stop-before-start requires --contract-output", result.stderr)
++
++    def test_default_dry_run_is_unchanged(self):
++        result = self.dry_run()
++        self.assertEqual(result.returncode, 0, result.stderr)
++        self.assertNotIn("J457", result.stdout)
++
++    def test_stop_before_start_exits_from_the_pre_guest_hook_after_checkpoint_3(self):
++        source = (ROOT / "run_uefi.py").read_text()
++        hook = source.split("def configure_display_consumers():", 1)[1].split(
++            "hv.pre_guest_start = configure_display_consumers", 1)[0]
++        self.assertLess(hook.index("capture_contract(3, 4)"), hook.index("raise SystemExit(0)"))
++        self.assertIn("if args.stop_before_start:", hook)
++        hv = (ROOT / "m1n1_windows/proxyclient/m1n1/hv/__init__.py").read_text()
++        start = hv.split("    def start(self):", 1)[1]
++        # The hook runs after the final page-table update and before SPRR and hv_start.
++        self.assertLess(start.index("self.pt_update()"), start.index("self.pre_guest_start()"))
++        self.assertLess(start.index("self.pre_guest_start()"), start.index("SPRR_CONFIG_EL1"))
++        self.assertLess(start.index("self.pre_guest_start()"), start.index("self.p.hv_start("))
++
++    def test_j457_guards_run_before_the_descriptor_is_published(self):
++        source = (ROOT / "run_uefi.py").read_text()
++        publish = source.index("p.hv_launch_publish(descriptor)")
++        for marker in ("check_live_layout(", "find_carveout_overlap(", "target=TARGETS[args.target]"):
++            self.assertLess(source.index(marker), publish, marker)
++        self.assertLess(publish, source.index("hv.init()"))
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tools/assisted_launch_guards.py b/tools/assisted_launch_guards.py
+new file mode 100644
+index 000000000..52ca344b7
+--- /dev/null
++++ b/tools/assisted_launch_guards.py
+@@ -0,0 +1,116 @@
++#!/usr/bin/env python3
++"""Project Boot Camp: hardware-free guards for assisted (run_uefi.py) J457 launches.
++
++Pure functions only, so they can be unit-tested without a target:
++
++* check_target_layout(): ``--target j457`` must use the J457 guest layout (the addresses
++  baked into the J457 Mu build), never the J313 default (BL-2 follow-up).
++* check_live_layout(): the live firmware base and boot-args base computed from the
++  target's ADT must equal the layout's ``firmware_base``/``boot_args_base`` (BL-4).
++* find_carveout_overlap(): mirror of m1n1_windows/src/hv_carveout_check.h
++  ``hv_carveouts_clear()`` (C5) so assisted mode fails closed like standalone mode.
++"""
++
++from __future__ import annotations
++
++import struct
++from typing import Iterable, Mapping, Optional, Sequence
++
++Range = tuple[str, int, int]  # (name, base, size)
++
++
++def check_target_layout(target: str, layout, reference) -> list[str]:
++    """Errors when a J457 launch is given a layout that is not the J457 one."""
++    if target != "j457":
++        return []
++    errors = []
++    for field in ("firmware_base", "boot_args_base"):
++        given, expected = getattr(layout, field), getattr(reference, field)
++        if given != expected:
++            errors.append(f"{field} 0x{given:x} is not the J457 value 0x{expected:x}")
++    return errors
++
++
++def check_live_layout(*, guest_base: int, bootargs_base: int, firmware_size: int,
++                      layout) -> list[str]:
++    """Errors when the live addresses differ from the ones the firmware was built for."""
++    errors = []
++    if guest_base != layout.firmware_base:
++        errors.append(f"firmware base 0x{guest_base:x} (layout 0x{layout.firmware_base:x})")
++    if bootargs_base != layout.boot_args_base:
++        errors.append(f"boot args 0x{bootargs_base:x} (layout 0x{layout.boot_args_base:x})")
++    if firmware_size > layout.firmware_max_size:
++        errors.append(f"firmware size 0x{firmware_size:x} "
++                      f"(layout maximum 0x{layout.firmware_max_size:x})")
++    return errors
++
++
++def _range_value(value) -> Optional[tuple[int, int]]:
++    if isinstance(value, (bytes, bytearray)):
++        if len(value) < 16:
++            return None
++        return struct.unpack_from("<QQ", bytes(value), 0)
++    try:
++        base, size = value[0], value[1]
++    except (TypeError, IndexError, KeyError):
++        return None
++    if isinstance(base, str):
++        base, size = int(base, 0), int(size, 0)
++    return int(base), int(size)
++
++
++def parse_carveouts(properties: Mapping[str, object]) -> list[Range]:
++    """``region-id-N`` properties of /chosen/carveout-memory-map, sorted by N.
++
++    Accepts raw 16-byte values or already-decoded (base, size) pairs (the proxyclient ADT
++    parser decodes most of them as a two-element tuple). Other properties are ignored.
++    """
++    carveouts = []
++    for name, value in properties.items():
++        if not name.startswith("region-id-"):
++            continue
++        suffix = name[len("region-id-"):]
++        if not suffix.isdigit():
++            continue
++        parsed = _range_value(value)
++        if parsed is None:
++            continue
++        carveouts.append((int(suffix), name, parsed[0], parsed[1]))
++    carveouts.sort()
++    return [(name, base, size) for _, name, base, size in carveouts]
++
++
++def layout_fixed_regions(layout, *, fb_base: int, fb_size: int, ramdisk_base: int,
++                         ramdisk_size: int, low_mem_pa: int, low_mem_size: int) -> list[Range]:
++    """The fixed guest regions checked by the standalone VALIDATE stage, in its order."""
++    return [
++        ("adt", layout.adt_base, layout.adt_max_size),
++        ("firmware", layout.firmware_base, layout.firmware_max_size),
++        ("boot-args", layout.boot_args_base, layout.boot_args_size),
++        ("framebuffer", fb_base, fb_size),
++        ("ramdisk", ramdisk_base, ramdisk_size),
++        ("low-mem", low_mem_pa, low_mem_size),
++    ]
++
++
++def ranges_overlap(a_base: int, a_size: int, b_base: int, b_size: int) -> bool:
++    if not a_size or not b_size:
++        return False
++    return a_base < b_base + b_size and b_base < a_base + a_size
++
++
++def find_carveout_overlap(carveouts: Iterable[Range], regions: Sequence[Range],
++                          window_base: int, window_end: int) -> Optional[tuple[Range, Range]]:
++    """First (carveout, region) overlap, or None when clear.
++
++    A carve-out covering the whole guest window [window_base, window_end) is the OS RAM
++    region itself and is skipped, exactly as in hv_carveouts_clear().
++    """
++    for carveout in carveouts:
++        _, base, size = carveout
++        if base <= window_base and base + size >= window_end:
++            continue
++        for region in regions:
++            if ranges_overlap(base, size, region[1], region[2]):
++                return carveout, region
++    return None
+diff --git a/tools/j313_launch_descriptor.py b/tools/j313_launch_descriptor.py
+index 80542cd3a..3e8a22b14 100644
+--- a/tools/j313_launch_descriptor.py
++++ b/tools/j313_launch_descriptor.py
+@@ -8,6 +8,9 @@ from typing import Iterable, Sequence
+ 
+ 
+ J313_TARGET = 0x3331334A
++# Project Boot Camp: J457 (iMac21,2) m1n1 builds accept only this target ("J457").
++J457_TARGET = 0x3735344A
++TARGETS = {"j313": J313_TARGET, "j457": J457_TARGET}
+ J313_SCHEMA_REVISION = 1
+ J313_MPIDRS = (0, 1, 2, 3, 0x10100, 0x10101, 0x10102, 0x10103)
+ MAX_REGIONS = 16
+@@ -22,6 +25,7 @@ def pack_descriptor(
+     adt_size: int,
+     adt_digest: bytes,
+     mpidrs: Sequence[int] = J313_MPIDRS,
++    target: int = J313_TARGET,
+ ) -> bytes:
+     regions = tuple(regions)
+     args = tuple(boot[3])
+@@ -35,9 +39,11 @@ def pack_descriptor(
+         raise ValueError("devices must contain six 64-bit and four 32-bit values")
+     if len(adt_digest) != 32:
+         raise ValueError("ADT digest must be exactly 32 bytes")
++    if target not in TARGETS.values():
++        raise ValueError(f"unknown launch target 0x{target:x}")
+ 
+     out = bytearray()
+-    out += struct.pack("<IIQ", J313_TARGET, J313_SCHEMA_REVISION, 0)
++    out += struct.pack("<IIQ", target, J313_SCHEMA_REVISION, 0)
+     out += struct.pack("<7Q", boot[0], boot[1], boot[2], *args)
+     out += struct.pack("<Q32sII", adt_size, adt_digest, len(regions), len(mpidrs))
+     for region in regions:
+diff --git a/tools/launch_contract.py b/tools/launch_contract.py
+index 36f4c7c51..0053d0d69 100644
+--- a/tools/launch_contract.py
++++ b/tools/launch_contract.py
+@@ -29,6 +29,8 @@ SNAPSHOT_SIZE = DEVICES_OFFSET + 64
+ FRAME = struct.Struct("<12sHHIIII")
+ SNAPSHOT_HEADER = struct.Struct("<IHHIIII")
+ COUNTS = struct.Struct("<IIII")
++# Launch targets: J313 upstream; J457 (iMac21,2) is the Project Boot Camp board.
++_TARGET_NAMES = {0x3331334A: "J313", 0x3735344A: "J457"}
+ 
+ 
+ class ContractDecodeError(ValueError):
+@@ -183,7 +185,7 @@ def normalize(snapshot: Snapshot) -> dict:
+     return {
+         "checkpoint": snapshot.checkpoint,
+         "sequence": snapshot.sequence,
+-        "identity": {"target": "J313" if target == 0x3331334A else _hex(target),
++        "identity": {"target": _TARGET_NAMES.get(target, _hex(target)),
+                      "schema_revision": schema_revision},
+         "boot": {"ram_base": _hex(ram_base), "ram_size": _hex(ram_size),
+                  "guest_entry": _hex(guest_entry), "args": [_hex(value) for value in args]},
+-- 
+2.50.1 (Apple Git-155)
+

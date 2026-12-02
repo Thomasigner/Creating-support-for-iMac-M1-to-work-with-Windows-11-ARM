@@ -3,7 +3,21 @@
 Written after the Phase A capture (2026-12-02 UTC). **Owner-run.** Nothing in this document has been executed. It was
 written from read-only research of the build tree. Recovery: [RECOVERY.md](RECOVERY.md).
 
-> ## BLOCKERS: do not run any part of Phase B until these are resolved
+> ## STATUS (2026-12-02): blockers BL-1…BL-4 resolved in code, C5 added. Not yet run on hardware.
+>
+> | # | Resolution | Commit | Verified by |
+> |---|---|---|---|
+> | BL-1 | `make NVME_READ_ONLY=1` / `build-standalone.sh --debug-build --platform j457 --nvme-read-only` → `dist/j457/debug-off-ro/`. WRITE and DSM-Deallocate are refused in `process_io()` **before** any PRP copy or backend call (`hv_nvme_queue.c:438-441` vs backend write at `:456-459`), with NVMe status 0x20 "Namespace is Write Protected". Identify Namespace sets NSATTR write-protect. Backend writers also return false. Log line `HV: NVMe write REFUSED (read-only build)` | m1n1 `58170fa5`, root `f4d2c13c` | host test `hv_nvme_queue_ro_test` (zero backend writes, disk unchanged); lead re-read the call order |
+> | BL-2 | `run_uefi.py --target j457` (descriptor target 0x3735344A) | root `0c655ba3` | `tests/test_assisted_launch_guards.py`, `test_j313_launch_descriptor` |
+> | BL-3 | `--stop-before-start` (requires `--contract-output`): pre-guest hook exits after checkpoints 2+3, before SPRR/GXF and `hv_start`. No guest instruction runs. `hv_init`, stage-2 and the copies into guest RAM do run (volatile) | root `0c655ba3` | unit tests; dry-run output unchanged for defaults (16/16) |
+> | BL-4 | With `--target j457`: live firmware base / boot-args base / firmware size must equal the layout, else exit before publishing or `hv_init` | root `0c655ba3` | unit tests |
+> | C5 | With `--target j457`: refuses if any `/chosen/carveout-memory-map` region overlaps a fixed guest region (assisted-mode counterpart of the m1n1 check) | root `0c655ba3` | unit tests |
+>
+> Before running: rebuild the MacBook Pro bundle from root `0c655ba3` (includes `dist/j457/debug-off-ro`), and the owner
+> reviews this procedure. Expected extra log lines: "J457 live layout check … OK", "J457 carve-out check … none overlaps",
+> "HV: NVMe backend: READ-ONLY build".
+>
+> ## Original blockers (kept for the record)
 >
 > | # | Blocker | Blocks | Minimal change (details in §9) |
 > |---|---|---|---|

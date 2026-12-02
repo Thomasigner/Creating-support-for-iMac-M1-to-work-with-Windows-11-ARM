@@ -1,0 +1,490 @@
+From 58170fa5a44525da6b9b65e230ce4efb460970d5 Mon Sep 17 00:00:00 2001
+From: Project Boot Camp <bootcamp@localhost>
+Date: Tue, 1 Dec 2026 21:38:19 -0500
+Subject: [PATCH] hv(nvme): opt-in read-only virtual NVMe (make
+ NVME_READ_ONLY=1)
+
+Project Boot Camp, J457 Phase B blocker BL-1: the guest's virtual NVMe is
+backed by the host's internal SSD (namespace 1, every LBA). For bring-up runs
+the bridge must not be able to change that disk.
+
+With NVME_READ_ONLY=1 (-DHV_NVME_READ_ONLY):
+- process_io() refuses WRITE and Dataset Management with the Deallocate
+  attribute before any PRP copy or backend call, completing them with the
+  NVMe generic status 0x20 "Namespace is Write Protected". Refusals are
+  counted and logged (first 16, then every power of two):
+  "HV: NVMe write REFUSED (read-only build) ...".
+- Identify Namespace sets NSATTR bit 0 (write protected).
+- backend_write()/backend_write_blocks() return false without calling the
+  ANS backend (defence in depth).
+- hv_nvme_init_backend() prints "HV: NVMe backend: READ-ONLY build, guest
+  writes are refused".
+READ and FLUSH are unchanged. Other data-changing opcodes were already
+rejected as invalid.
+
+Unset or NVME_READ_ONLY=0 compiles exactly the previous code; other values
+are rejected. New host tests hv_nvme_queue_ro_test (flag on: writes and
+deallocates refused, backend write callbacks never called, disk unchanged,
+reads/flush work, NSATTR set) and hv_nvme_queue_rw_test (same source, flag
+off: the same commands succeed), each over the batching and the per-block
+backend paths.
+---
+ Makefile                      |   8 ++
+ src/hv_nvme.c                 |  17 +++
+ src/hv_nvme_queue.c           |  46 +++++++
+ src/hv_nvme_queue.h           |   4 +
+ tests/hv_nvme_queue_ro_test.c | 248 ++++++++++++++++++++++++++++++++++
+ tests/run_host_tests.sh       |  11 ++
+ 6 files changed, 334 insertions(+)
+ create mode 100644 tests/hv_nvme_queue_ro_test.c
+
+diff --git a/Makefile b/Makefile
+index d0971104..459ef3da 100644
+--- a/Makefile
++++ b/Makefile
+@@ -200,6 +200,14 @@ else ifneq ($(PLATFORM),j313)
+ $(error unsupported PLATFORM=$(PLATFORM) (expected j313 or j457))
+ endif
+ 
++# Project Boot Camp: NVME_READ_ONLY=1 makes the guest's virtual NVMe read-only (writes and
++# deallocates are refused before they reach the Apple ANS backend). Unset or 0 is unchanged.
++ifeq ($(NVME_READ_ONLY),1)
++CFLAGS += -DHV_NVME_READ_ONLY
++else ifneq ($(filter-out 0,$(NVME_READ_ONLY)),)
++$(error unsupported NVME_READ_ONLY=$(NVME_READ_ONLY) (expected 0 or 1))
++endif
++
+ BUILD_OBJS := $(patsubst %,build/%,$(OBJECTS))
+ BUILD_FP_OBJS := $(patsubst %,build/%,$(FP_OBJECTS))
+ BUILD_ALL_OBJS := $(BUILD_OBJS) $(BUILD_FP_OBJS)
+diff --git a/src/hv_nvme.c b/src/hv_nvme.c
+index 377076a8..d4a60093 100644
+--- a/src/hv_nvme.c
++++ b/src/hv_nvme.c
+@@ -87,7 +87,14 @@ static bool backend_read(void *opaque, u64 lba, void *buffer)
+ static bool backend_write(void *opaque, u64 lba, const void *buffer)
+ {
+     UNUSED(opaque);
++#ifdef HV_NVME_READ_ONLY
++    /* Defence in depth: hv_nvme_queue.c already refuses guest writes in this build. */
++    UNUSED(lba);
++    UNUSED(buffer);
++    return false;
++#else
+     return nvme_write(1, lba, buffer);
++#endif
+ }
+ 
+ static bool backend_read_blocks(void *opaque, u64 lba, u32 blocks, void *buffer)
+@@ -99,7 +106,14 @@ static bool backend_read_blocks(void *opaque, u64 lba, u32 blocks, void *buffer)
+ static bool backend_write_blocks(void *opaque, u64 lba, u32 blocks, const void *buffer)
+ {
+     UNUSED(opaque);
++#ifdef HV_NVME_READ_ONLY
++    UNUSED(lba);
++    UNUSED(blocks);
++    UNUSED(buffer);
++    return false;
++#else
+     return nvme_write_blocks(1, lba, blocks, buffer);
++#endif
+ }
+ 
+ static bool backend_flush(void *opaque)
+@@ -299,6 +313,9 @@ bool hv_nvme_init_backend(void)
+     }
+ 
+     backend_ready = true;
++#ifdef HV_NVME_READ_ONLY
++    printf("HV: NVMe backend: READ-ONLY build, guest writes are refused\n");
++#endif
+     printf("HV: NVMe backend: namespace 1, %lu x %u-byte blocks (%lu MiB)\n", backend_blocks,
+            lba_size, backend_blocks / 256);
+     return true;
+diff --git a/src/hv_nvme_queue.c b/src/hv_nvme_queue.c
+index 574c5761..bb688fb8 100644
+--- a/src/hv_nvme_queue.c
++++ b/src/hv_nvme_queue.c
+@@ -3,8 +3,14 @@
+ #include "hv_nvme_queue.h"
+ #ifndef VNVME_HOST_TEST
+ #include "hv.h"
++#ifdef HV_NVME_READ_ONLY
++#include "utils.h"
++#endif
+ #else
+ u64 hv_ipa_to_pa(u64 ipa);
++#ifdef HV_NVME_READ_ONLY
++#include <stdio.h>
++#endif
+ #endif
+ #include "string.h"
+ 
+@@ -246,6 +252,9 @@ static void identify_namespace(struct vnvme_ctrl *ctrl, u8 *data)
+     data[25] = 0;       /* One LBA format. */
+     data[26] = 0;       /* LBA format zero is active. */
+     data[128 + 2] = 12; /* 2^12 = 4096-byte logical blocks. */
++#ifdef HV_NVME_READ_ONLY
++    data[99] = BIT(0); /* NSATTR: namespace is currently write protected. */
++#endif
+ }
+ 
+ static u16 identify(struct vnvme_ctrl *ctrl, const struct vnvme_command *cmd)
+@@ -387,6 +396,36 @@ static u16 process_admin(struct vnvme_ctrl *ctrl, const struct vnvme_command *cm
+     }
+ }
+ 
++#ifdef HV_NVME_READ_ONLY
++/*
++ * Project Boot Camp, J457 Phase B: build-time read-only bridge (make NVME_READ_ONLY=1).
++ * The backend is the host's internal SSD, so every command that would change data
++ * (WRITE, and Dataset Management with the Deallocate attribute) is refused here, before
++ * any PRP copy or backend call, with the NVMe generic status "Namespace is Write
++ * Protected". Identify Namespace advertises the same through NSATTR bit 0. READ and FLUSH
++ * (no data) are unchanged. Other data-changing opcodes are already rejected as invalid.
++ */
++#define VNVME_DSM_ATTR_DEALLOCATE BIT(2)
++#define VNVME_RO_LOG_FIRST        16
++
++static u64 ro_refusals;
++
++u64 vnvme_read_only_refusals(void)
++{
++    return ro_refusals;
++}
++
++static u16 refuse_write(u8 opcode, u64 lba, u32 count)
++{
++    u64 n = ++ro_refusals;
++    /* Rate limit: the first refusals, then every power of two. */
++    if (n <= VNVME_RO_LOG_FIRST || !(n & (n - 1)))
++        printf("HV: NVMe write REFUSED (read-only build) opc=0x%x lba=0x%lx count=%u n=%lu\n",
++               opcode, (unsigned long)lba, count, (unsigned long)n);
++    return VNVME_SC_NS_WRITE_PROTECTED;
++}
++#endif
++
+ static u16 process_io(struct vnvme_ctrl *ctrl, const struct vnvme_command *cmd)
+ {
+     if (cmd->nsid != 1)
+@@ -394,6 +433,13 @@ static u16 process_io(struct vnvme_ctrl *ctrl, const struct vnvme_command *cmd)
+ 
+     if (cmd->opcode == VNVME_IO_FLUSH)
+         return ctrl->ops->flush(ctrl->opaque) ? VNVME_SC_SUCCESS : VNVME_SC_INTERNAL;
++#ifdef HV_NVME_READ_ONLY
++    if (cmd->opcode == VNVME_IO_WRITE)
++        return refuse_write(cmd->opcode, ((u64)cmd->cdw11 << 32) | cmd->cdw10,
++                            (cmd->cdw12 & 0xffff) + 1);
++    if (cmd->opcode == VNVME_IO_DATASET_MANAGEMENT && (cmd->cdw11 & VNVME_DSM_ATTR_DEALLOCATE))
++        return refuse_write(cmd->opcode, 0, (cmd->cdw10 & 0xff) + 1);
++#endif
+     if (cmd->opcode == VNVME_IO_DATASET_MANAGEMENT)
+         return VNVME_SC_SUCCESS;
+     if (cmd->opcode != VNVME_IO_READ && cmd->opcode != VNVME_IO_WRITE)
+diff --git a/src/hv_nvme_queue.h b/src/hv_nvme_queue.h
+index 34d99cee..ae798323 100644
+--- a/src/hv_nvme_queue.h
++++ b/src/hv_nvme_queue.h
+@@ -58,6 +58,7 @@ enum vnvme_status_code {
+     VNVME_SC_DATA_TRANSFER_ERROR = 0x04,
+     VNVME_SC_INTERNAL = 0x06,
+     VNVME_SC_INVALID_NAMESPACE = 0x0b,
++    VNVME_SC_NS_WRITE_PROTECTED = 0x20, /* Generic status "Namespace is Write Protected". */
+ };
+ 
+ struct vnvme_command {
+@@ -189,5 +190,8 @@ bool vnvme_intx_delivery_should_kick_owner(struct vnvme_intx_delivery *delivery,
+                                            u32 intms, int current_cpu, int owner_cpu);
+ void vnvme_intx_delivery_owner_polled(struct vnvme_intx_delivery *delivery);
+ void vnvme_get_snapshot(const struct vnvme_ctrl *ctrl, struct vnvme_snapshot *out);
++#ifdef HV_NVME_READ_ONLY
++u64 vnvme_read_only_refusals(void);
++#endif
+ 
+ #endif
+diff --git a/tests/hv_nvme_queue_ro_test.c b/tests/hv_nvme_queue_ro_test.c
+new file mode 100644
+index 00000000..dbd89d75
+--- /dev/null
++++ b/tests/hv_nvme_queue_ro_test.c
+@@ -0,0 +1,248 @@
++/*
++ * Project Boot Camp: read-only virtual NVMe (make NVME_READ_ONLY=1).
++ *
++ * run_host_tests.sh compiles this file twice:
++ *   hv_nvme_queue_ro_test  -DHV_NVME_READ_ONLY: every guest WRITE and every Dataset Management
++ *                          Deallocate completes with "Namespace is Write Protected" and never
++ *                          reaches a backend write callback; the disk image is unchanged.
++ *   hv_nvme_queue_rw_test  default build: the same commands succeed and do reach the backend.
++ * Both cover the batching backend (write_blocks) and the per-block compatibility path (write).
++ */
++#include <assert.h>
++#include <stdbool.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <string.h>
++
++#include "../src/hv_nvme_queue.h"
++
++#define BLOCKS 32
++#define QSIZE  8
++
++uint64_t hv_ipa_to_pa(uint64_t ipa)
++{
++    return ipa;
++}
++
++static uint8_t disk[BLOCKS][VNVME_LBA_SIZE];
++static uint8_t original[BLOCKS][VNVME_LBA_SIZE];
++static unsigned reads, writes, flushes;
++
++static bool backend_read(void *opaque, uint64_t lba, void *buffer)
++{
++    (void)opaque;
++    if (lba >= BLOCKS)
++        return false;
++    reads++;
++    memcpy(buffer, disk[lba], VNVME_LBA_SIZE);
++    return true;
++}
++
++static bool backend_write(void *opaque, uint64_t lba, const void *buffer)
++{
++    (void)opaque;
++    if (lba >= BLOCKS)
++        return false;
++    writes++;
++    memcpy(disk[lba], buffer, VNVME_LBA_SIZE);
++    return true;
++}
++
++static bool backend_read_blocks(void *opaque, uint64_t lba, uint32_t blocks, void *buffer)
++{
++    (void)opaque;
++    if (!blocks || lba >= BLOCKS || blocks > BLOCKS - lba)
++        return false;
++    reads++;
++    memcpy(buffer, disk[lba], (size_t)blocks * VNVME_LBA_SIZE);
++    return true;
++}
++
++static bool backend_write_blocks(void *opaque, uint64_t lba, uint32_t blocks, const void *buffer)
++{
++    (void)opaque;
++    if (!blocks || lba >= BLOCKS || blocks > BLOCKS - lba)
++        return false;
++    writes++;
++    memcpy(disk[lba], buffer, (size_t)blocks * VNVME_LBA_SIZE);
++    return true;
++}
++
++static bool backend_flush(void *opaque)
++{
++    (void)opaque;
++    flushes++;
++    return true;
++}
++
++static uint8_t admin_sq[VNVME_PAGE_SIZE] __attribute__((aligned(VNVME_PAGE_SIZE)));
++static uint8_t admin_cq[VNVME_PAGE_SIZE] __attribute__((aligned(VNVME_PAGE_SIZE)));
++static uint8_t io_sq[VNVME_PAGE_SIZE] __attribute__((aligned(VNVME_PAGE_SIZE)));
++static uint8_t io_cq[VNVME_PAGE_SIZE] __attribute__((aligned(VNVME_PAGE_SIZE)));
++static uint8_t page[2 * VNVME_PAGE_SIZE] __attribute__((aligned(VNVME_PAGE_SIZE)));
++static struct vnvme_ctrl ctrl;
++static unsigned admin_tail, io_tail;
++
++/* Submit one command on queue qid, return its status code (without the phase bit). */
++static uint16_t submit(uint16_t qid, const struct vnvme_command *in)
++{
++    uint8_t *sq = qid ? io_sq : admin_sq;
++    uint8_t *cq = qid ? io_cq : admin_cq;
++    unsigned *tail = qid ? &io_tail : &admin_tail;
++    unsigned slot = *tail;
++
++    memcpy(sq + slot * sizeof(*in), in, sizeof(*in));
++    *tail = (slot + 1) % QSIZE;
++    assert(vnvme_sq_doorbell(&ctrl, qid, *tail));
++    const struct vnvme_completion *cqe =
++        (const struct vnvme_completion *)(cq + slot * sizeof(struct vnvme_completion));
++    assert(cqe->cid == in->cid);
++    uint16_t status = cqe->status >> 1;
++    assert(vnvme_cq_doorbell(&ctrl, qid, *tail));
++    return status;
++}
++
++static void run(const struct vnvme_backend_ops *ops, bool read_only)
++{
++    struct vnvme_command cmd;
++
++    for (unsigned i = 0; i < BLOCKS; i++)
++        memset(disk[i], 0x40 + i, VNVME_LBA_SIZE);
++    memcpy(original, disk, sizeof(disk));
++    memset(admin_cq, 0, sizeof(admin_cq));
++    memset(io_cq, 0, sizeof(io_cq));
++    admin_tail = io_tail = 0;
++    reads = writes = flushes = 0;
++
++    vnvme_init(&ctrl, BLOCKS, ops, NULL);
++    assert(vnvme_set_admin_queue(&ctrl, (uint64_t)admin_sq, (uint64_t)admin_cq, QSIZE, QSIZE));
++
++    /* Identify Namespace: NSATTR (byte 99) bit 0 = write protected. */
++    memset(&cmd, 0, sizeof(cmd));
++    cmd.opcode = VNVME_ADMIN_IDENTIFY;
++    cmd.cid = 0x10;
++    cmd.nsid = 1;
++    cmd.prp1 = (uint64_t)page;
++    cmd.cdw10 = VNVME_IDENTIFY_NAMESPACE;
++    assert(submit(0, &cmd) == VNVME_SC_SUCCESS);
++    assert(page[99] == (read_only ? 1 : 0));
++
++    memset(&cmd, 0, sizeof(cmd));
++    cmd.opcode = VNVME_ADMIN_CREATE_CQ;
++    cmd.cid = 0x11;
++    cmd.prp1 = (uint64_t)io_cq;
++    cmd.cdw10 = 1 | ((QSIZE - 1) << 16);
++    cmd.cdw11 = 3;
++    assert(submit(0, &cmd) == VNVME_SC_SUCCESS);
++
++    memset(&cmd, 0, sizeof(cmd));
++    cmd.opcode = VNVME_ADMIN_CREATE_SQ;
++    cmd.cid = 0x12;
++    cmd.prp1 = (uint64_t)io_sq;
++    cmd.cdw10 = 1 | ((QSIZE - 1) << 16);
++    cmd.cdw11 = 1 | (1 << 16);
++    assert(submit(0, &cmd) == VNVME_SC_SUCCESS);
++
++    /* WRITE two blocks at LBA 2 with valid PRPs. */
++    memset(page, 0xee, sizeof(page));
++    memset(&cmd, 0, sizeof(cmd));
++    cmd.opcode = VNVME_IO_WRITE;
++    cmd.cid = 0x20;
++    cmd.nsid = 1;
++    cmd.prp1 = (uint64_t)page;
++    cmd.prp2 = (uint64_t)(page + VNVME_PAGE_SIZE);
++    cmd.cdw10 = 2;
++    cmd.cdw12 = 1;
++    uint16_t status = submit(1, &cmd);
++    if (read_only) {
++        assert(status == VNVME_SC_NS_WRITE_PROTECTED);
++        assert(writes == 0);
++        assert(memcmp(disk, original, sizeof(disk)) == 0);
++    } else {
++        assert(status == VNVME_SC_SUCCESS);
++        assert(writes >= 1);
++        assert(disk[2][0] == 0xee && disk[3][VNVME_LBA_SIZE - 1] == 0xee);
++    }
++
++    /* Dataset Management with the Deallocate attribute (TRIM) changes data. */
++    memset(page, 0, sizeof(page));
++    memset(&cmd, 0, sizeof(cmd));
++    cmd.opcode = VNVME_IO_DATASET_MANAGEMENT;
++    cmd.cid = 0x21;
++    cmd.nsid = 1;
++    cmd.prp1 = (uint64_t)page;
++    cmd.cdw10 = 0;      /* one range */
++    cmd.cdw11 = 1 << 2; /* AD */
++    assert(submit(1, &cmd) == (read_only ? VNVME_SC_NS_WRITE_PROTECTED : VNVME_SC_SUCCESS));
++
++    /* Dataset Management with only access hints (IDR) does not change data. */
++    cmd.cid = 0x22;
++    cmd.cdw11 = 1 << 0;
++    assert(submit(1, &cmd) == VNVME_SC_SUCCESS);
++
++    /* READ still works and returns the backend contents. */
++    memset(page, 0, sizeof(page));
++    memset(&cmd, 0, sizeof(cmd));
++    cmd.opcode = VNVME_IO_READ;
++    cmd.cid = 0x23;
++    cmd.nsid = 1;
++    cmd.prp1 = (uint64_t)page;
++    cmd.prp2 = (uint64_t)(page + VNVME_PAGE_SIZE);
++    cmd.cdw10 = 2;
++    cmd.cdw12 = 1;
++    assert(submit(1, &cmd) == VNVME_SC_SUCCESS);
++    assert(reads >= 1);
++    assert(memcmp(page, disk[2], 2 * VNVME_LBA_SIZE) == 0);
++    assert(page[0] == (read_only ? 0x42 : 0xee));
++
++    /* FLUSH carries no data and is still passed to the backend. */
++    memset(&cmd, 0, sizeof(cmd));
++    cmd.opcode = VNVME_IO_FLUSH;
++    cmd.cid = 0x24;
++    cmd.nsid = 1;
++    assert(submit(1, &cmd) == VNVME_SC_SUCCESS);
++    assert(flushes == 1);
++
++    /* Out-of-range writes are still refused by the read-only gate, not the range check. */
++    memset(&cmd, 0, sizeof(cmd));
++    cmd.opcode = VNVME_IO_WRITE;
++    cmd.cid = 0x25;
++    cmd.nsid = 1;
++    cmd.prp1 = (uint64_t)page;
++    cmd.cdw10 = BLOCKS + 5;
++    status = submit(1, &cmd);
++    assert(status == (read_only ? VNVME_SC_NS_WRITE_PROTECTED : VNVME_SC_INVALID_FIELD));
++
++    if (read_only)
++        assert(writes == 0 && memcmp(disk, original, sizeof(disk)) == 0);
++}
++
++int main(void)
++{
++    const struct vnvme_backend_ops batched = {
++        .read = backend_read,
++        .write = backend_write,
++        .read_blocks = backend_read_blocks,
++        .write_blocks = backend_write_blocks,
++        .flush = backend_flush,
++    };
++    const struct vnvme_backend_ops per_block = {
++        .read = backend_read,
++        .write = backend_write,
++        .flush = backend_flush,
++    };
++
++#ifdef HV_NVME_READ_ONLY
++    assert(vnvme_read_only_refusals() == 0);
++    run(&batched, true);
++    assert(vnvme_read_only_refusals() == 3);
++    run(&per_block, true);
++    assert(vnvme_read_only_refusals() == 6);
++    puts("hv_nvme_queue_ro_test: ok");
++#else
++    run(&batched, false);
++    run(&per_block, false);
++    puts("hv_nvme_queue_rw_test: ok");
++#endif
++    return 0;
++}
+diff --git a/tests/run_host_tests.sh b/tests/run_host_tests.sh
+index cca6f9ae..b3b25c4b 100755
+--- a/tests/run_host_tests.sh
++++ b/tests/run_host_tests.sh
+@@ -39,6 +39,8 @@ hv_launch_target_j457_test
+ hv_board_target_test
+ hv_carveout_check_test
+ hv_nvme_queue_test
++hv_nvme_queue_ro_test
++hv_nvme_queue_rw_test
+ hv_nvme_fast_path_test
+ hv_fiq_fast_path_test
+ hv_tick_policy_test
+@@ -171,6 +173,15 @@ for name in "$@"; do
+             definitions="-DVNVME_HOST_TEST"
+             sources="$sources src/hv_nvme_queue.c"
+             ;;
++        hv_nvme_queue_ro_test)
++            definitions="-DVNVME_HOST_TEST -DHV_NVME_READ_ONLY"
++            sources="$sources src/hv_nvme_queue.c"
++            ;;
++        hv_nvme_queue_rw_test)
++            # Same source as hv_nvme_queue_ro_test, default (read-write) build.
++            definitions="-DVNVME_HOST_TEST"
++            sources="tests/hv_nvme_queue_ro_test.c src/hv_nvme_queue.c"
++            ;;
+         hv_nvme_fast_path_test)
+             definitions="-DHV_NVME_FAST_PATH_HOST_TEST"
+             sources="$sources src/hv_nvme_fast_path.c"
+-- 
+2.50.1 (Apple Git-155)
+

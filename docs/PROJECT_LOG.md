@@ -369,3 +369,5 @@ Five parallel research agents launched:
   3.10–3.12). Our bundle tests had used Python 3.12, so they missed it. Fix: owner installs Python 3.12 (python.org) on the
   MacBook Pro and rebuilds proxyenv. Prerequisite added to PHASE_B_PROCEDURE. Lesson: test bundles with the debug
   host's actual Python version.
+- Owner installed Python 3.15 on the MacBook Pro. Lead tested the Phase B bundle on Python 3.15.0a2 here: dry run OK,
+  proxyclient/hv imports OK, scripts parse. Prerequisite relaxed to "3.10 or newer".

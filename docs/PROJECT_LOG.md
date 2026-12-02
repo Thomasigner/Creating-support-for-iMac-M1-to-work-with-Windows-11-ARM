@@ -395,3 +395,20 @@ Five parallel research agents launched:
 - Observation: stage-2 maps 0x850000000–0x9d7a24000 as RAM-HIGH (includes the coprocessor carve-out span), and also
   0x9d9724000–0x9e6e20000 (DCP region). Known follow-up 2c; the guest is kept out by Mu's reservation.
 - Next: write `hv_launch_golden_j457.c` from this contract (engineering), then B1 (assisted boot to the UEFI shell).
+
+### Phase B B1 run 1 on the iMac (2026-12-02): J457 UEFI reached `Shell>` ✅ (logs pending)
+- Owner ran B1 (read-only m1n1 `dist/j457/debug-off-ro`, `run_uefi.py --target j457 --display-mode virtual`).
+  **Our J457 Project Mu firmware booted under the hypervisor on the iMac and reached the UEFI Shell** (photo of the
+  virtual display): `Press ESC in 1 seconds to skip startup.nsh …` then `Shell>`. No Windows boot was attempted.
+- Shell mapping table (photo) shows FS0 a VirtualDisk, FS1 `MemoryMapped(0xB,0x8510B4000,0x852E3FFFF)` (our FV at the
+  predicted firmware base), and BLK devices on `PciRoot(0x0)/Pci(0x0,0x0)/NVMe(0x1,…)/HD(n,GPT,…)`: the internal SSD's
+  partitions are visible through the emulated **read-only** NVMe.
+- `hv-b1.log` shows firmware text as `TTY> FW>` lines; the visible tail is Mu DEBUG noise from UsbBusDxe
+  (`UsbBusRecursivelyConnectWantedUsbIo: TPL before/after connect is 8`, the hub-polling timer). Not an error.
+- **Mistake in my run sheet, corrected:** I said firmware output would appear in the miniterm (VUART) window. In this fork
+  `hv_vuart.c` sends firmware output to the m1n1 console (hv log); VUART carries only keyboard input. PHASE_B_PROCEDURE
+  B1.4 and the expected-output table now say so.
+- miniterm exited with `SerialException: device reports readiness to read but returned no data` (CDC port went away),
+  so the read-only shell commands (ver / smbiosview / memmap / map -r) were not typed.
+- Still to verify from `hv-b1.log`: `13 carve-out(s) reserved`, RAM disk 0x8e0000000, no `WindowsAutoBootDxe: starting`,
+  zero `NVMe write REFUSED`.

@@ -522,12 +522,18 @@ Same as B2.3. **STOP SB3** on any mismatch.
 The vUART drops bytes while the host side is not open, and Mu prints during PrePi (`W/documentation/RUN.md`,
 "reader-before-guest").
 
-- **Terminal 2:** an interactive, logged serial console.
+- **Terminal 2:** the shell's *keyboard* (input only).
   ```sh
   cd ~/wom1
   script -q ~/j457-phaseb/guest-uart-b1.log \
       proxyenv/bin/python -m serial.tools.miniterm --eol CR "$M1N1VUART" 115200
   ```
+  **Corrected after the first B1 run (2026-12-02):** this window stays silent. In this fork the firmware's console
+  *output* goes to the m1n1 console, i.e. `hv-b1.log` with a `TTY> FW>` prefix (`m1n1_windows/src/hv_vuart.c`,
+  `handle_vuart_passthrough`). The VUART port only carries host *input* to the firmware (`URXH`) until kdcom takes it.
+  Keys typed here appear as output in `hv-b1.log` and on the virtual display. If miniterm exits with
+  `device reports readiness to read but returned no data`, the CDC port went away (iMac reset, or the port re-enumerated
+  when the hypervisor started): re-run `tools/proxy_port_roles.py` and reopen miniterm on line 2.
 - **Terminal 3:** the virtual display.
   ```sh
   cd ~/wom1 && scripts/display-assisted.sh
@@ -556,7 +562,7 @@ tail -f ~/j457-phaseb/hv-b1.log
 - `LAUNCH_CONTRACT checkpoint=2/3 captured`;
 - `Enabling SPRR`, `Enabling GXF`, `Jumping to entrypoint at 0x8510b4000`.
 
-**Expected in the serial console** (Mu DEBUG build; `PcdDebugPrintErrorLevel 0x80000447` includes INFO,
+**Expected in `hv-b1.log` as `TTY> FW> …` lines** (not in miniterm; Mu DEBUG build; `PcdDebugPrintErrorLevel 0x80000447` includes INFO,
 `iMac2021TwoPort.dsc:102`):
 
 | # | Expected line(s) | STOP SB6 (hold power ~10 s) if… |
@@ -620,7 +626,7 @@ Forbidden in the shell: see §7, rule 10.
 - **B2:** `j457-contract.json` with 4 records matching the table in B2.6, captured with no `Jumping to entrypoint` in
   the log.
 - **B1:**
-  - serial log shows `13 carve-out(s) reserved`, no WindowsAutoBootDxe `starting`, and `Shell>`;
+  - `hv-b1.log` (`FW>` lines) shows `13 carve-out(s) reserved`, no WindowsAutoBootDxe `starting`, and `Shell>`;
   - `hv-b1.log` shows the READ-ONLY banner and zero refused writes;
   - the virtual display shows the shell;
   - the iMac returns to macOS after `reset`.

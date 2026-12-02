@@ -86,6 +86,7 @@ Span 0x860500000–0x86f518000 (240.1 MiB). Against the provisional layout:
 
 - Display (DCP) carve-outs known to m1n1 (`kboot.c` `disp_reserved_regions_t8103`: 49, 50, 57, 94, 95) are **outside**
   the window. The 13 above are other coprocessors' memory [V: not in m1n1's DCP tables; identity unknown].
+- **Assisted (MacBook Pro-driven) launches bypass the m1n1 carve-out check** (it lives in the standalone runtime only); there, only Mu's reservation applies (docs/PHASE_B_PROCEDURE.md).
 - The pinned hypervisor and Mu do **not** exclude carve-outs from guest RAM (grep: carve-out handling only in m1n1
   `display.c`, `memory.c`, `kboot.c`, which are not the hv stage-2 or Mu memory map) [V].
 - Risk if launched unchanged: the RAM-disk load and later Windows allocations would overwrite memory that live
@@ -105,7 +106,7 @@ Span 0x860500000–0x86f518000 (240.1 MiB). Against the provisional layout:
 | 2c | Hypervisor stage-2 does not map the carve-out span into the guest | **Not done** (defence in depth). Today the guest is kept out by the UEFI memory map only | follow-up |
 | 3 | `boot_args_base` 0x853454000, `firmware_base` 0x8510b4000 | **Done** | J457 layout + `PcdBootArgsPointer` |
 | 4 | J313 unaffected | **Verified**: J313 release with pinned m1n1 tag byte-identical to M0 | BUILD_REPORT |
-| 5 | Assisted (MacBook Pro-driven) launch uses J457 layout | **Flag, not code**: `run_uefi.py --layout config/j457-guest-layout.json` (default is J313) | Phase B procedure |
+| 5 | Assisted (MacBook Pro-driven) launch uses J457 layout | **Not done. Needs code, not just a flag** (corrected 2026-12-02): `--layout config/j457-guest-layout.json` exists, but `run_uefi.py` always sends a J313 launch descriptor (`tools/j313_launch_descriptor.py:10,40`), which J457 m1n1 rejects, and it has no live-address guard. See docs/PHASE_B_PROCEDURE.md BL-2/BL-4 | Phase B procedure |
 | 6 | J457 golden contract (Phase B snapshot) | **Not done**. Standalone launch still fails closed by design | Phase B |
 
 ## Original list of required changes (design, written before implementation)

@@ -333,3 +333,17 @@ Five parallel research agents launched:
 - Not done: hypervisor stage-2 exclusion of carve-outs (defence in depth); Phase B golden snapshot.
 - Slips: a zsh variable holding git `-c` options was not word-split, so the commit chain stopped before any commit. Redone with
   GIT_* env vars. macOS `strings` rejects m1n1's Mach-O; used `grep -a` on the raw stage binaries instead.
+
+### Phase B procedure drafted (docs/PHASE_B_PROCEDURE.md): BLOCKED pending code changes
+- Read-only safety analysis by a research agent; lead verified the three key claims in code:
+  - vNVMe passes guest writes to the internal SSD (`hv_nvme_queue.c:399-430`), no read-only mode;
+  - EDK2 `PartitionDxe` auto-restores a GPT it judges invalid (`Gpt.c` `PartitionRestoreGptTable`), i.e. could write the
+    internal disk unprompted;
+  - `run_uefi.py` always sends a J313 descriptor (`tools/j313_launch_descriptor.py:10,40`), which J457 m1n1 rejects (fails safe).
+- Blockers: BL-1 read-only vNVMe build (C1), BL-2 `--target j457` (C2), BL-3 `--stop-before-start` for the contract
+  snapshot (C3), BL-4 live-address guard (C4). Recommended: port the carve-out check to assisted mode (C5).
+- Other findings: UEFI variables are RAM-only (no NOR/NVRAM writer); `WindowsAutoBootDxe` auto-launches
+  `\EFI\BOOT\BOOTAA64.EFI` from any non-removable disk with no opt-out; physical display path forbidden for Phase B
+  (virtual display to the MacBook Pro instead).
+- **Correction:** J457_PHASE_A_CAPTURE.md said an assisted launch needs only `--layout`; it also needs C2 + C4. Also noted:
+  assisted mode bypasses the m1n1 carve-out check. Doc corrected.

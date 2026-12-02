@@ -377,3 +377,8 @@ Five parallel research agents launched:
   worked is unresolved [I: Homebrew likely installed on the MacBook Pro since]. Fix: `brew install llvm lld` on the MacBook Pro.
   The iMac was left in stage-1 proxy mode with chainload data partly copied into RAM (no jump), so it must be power-cycled
   before retrying. Added prerequisite to PHASE_B_PROCEDURE.
+- Phase B attempt 1 (owner, 2026-12-02): after `brew install llvm lld`, chainload of `dist/j457/debug-off-ro/m1n1.macho`
+  succeeded (our read-only J457 m1n1 ran on the iMac). B2.3 re-capture vs Phase A: **identical on every gated field**
+  (expected differences only: m1n1_base 0x805dc8000, adt_built_size 0x59790, top_of_kernel_data 0x80654c000).
+- B2.4 did not run: `--stop-before-start` was typed as `--stop-beforestart`; argparse rejected it before any device access, so
+  no contract file exists. To redo B2.4 (no iMac state was changed by the failed command).

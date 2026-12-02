@@ -396,7 +396,7 @@ Five parallel research agents launched:
   0x9d9724000–0x9e6e20000 (DCP region). Known follow-up 2c; the guest is kept out by Mu's reservation.
 - Next: write `hv_launch_golden_j457.c` from this contract (engineering), then B1 (assisted boot to the UEFI shell).
 
-### Phase B B1 run 1 on the iMac (2026-12-02): J457 UEFI reached `Shell>` ✅ (logs pending)
+### Phase B B1 run 1 on the iMac (2026-12-02): J457 UEFI reached `Shell>` ✅ PASSED (verified from hv-b1.log)
 - Owner ran B1 (read-only m1n1 `dist/j457/debug-off-ro`, `run_uefi.py --target j457 --display-mode virtual`).
   **Our J457 Project Mu firmware booted under the hypervisor on the iMac and reached the UEFI Shell** (photo of the
   virtual display): `Press ESC in 1 seconds to skip startup.nsh …` then `Shell>`. No Windows boot was attempted.
@@ -410,5 +410,23 @@ Five parallel research agents launched:
   B1.4 and the expected-output table now say so.
 - miniterm exited with `SerialException: device reports readiness to read but returned no data` (CDC port went away),
   so the read-only shell commands (ver / smbiosview / memmap / map -r) were not typed.
-- Still to verify from `hv-b1.log`: `13 carve-out(s) reserved`, RAM disk 0x8e0000000, no `WindowsAutoBootDxe: starting`,
-  zero `NVMe write REFUSED`.
+- **Verified from `hv-b1.log` (2435 lines; kept private, it contains host paths):**
+  - hypervisor: J457 carve-out check `64 carve-outs, none overlaps`; LAUNCH_CONTRACT checkpoints 0-3; NVMe
+    `READ-ONLY build`; `Jumping to entrypoint at 0x8510b4000`;
+  - Mu PrePi: `UEFI Memory Base = 0x9CFA24000` (top of the 0x187a24000 window); all 13 carve-outs reserved by region id
+    (19, 23, 158, 159, 163, 165, 167, 176, 179, 180, 181, 182, 190, matching Phase A) and
+    **`13 carve-out(s) reserved inside system memory`**; `RAMDisk window 0x8E0000000 + 0x40000000`;
+    `low DRAM window 0x100000 + 0x3FF00000, backed by 0x8A0100000`;
+  - DXE: SMBIOS types 0/1/2/3/4/7/16/17/19 installed, product `iMac (24-inch, M1, 2021)`; ACPI tables installed
+    (FACP, DBG2, MCFG, APIC, PPTT, GTDT, DSDT); `BootRamdiskHelperDxe: no preloaded RAMDisk … falling back to the FV`;
+  - `WindowsAutoBootDxe: checking 1 filesystems` and **no `starting`**; BDS booted `Internal UEFI Shell 2.0`;
+  - **`NVMe write REFUSED`: 0 occurrences** (the firmware never tried to write the internal SSD);
+  - USB on drd1: xHCI root hub up, the user's 4-port hub enumerated and devices behind it connected.
+- Benign/explained: `Error: Image … start failed: 00000001` is AcpiPlatform.efi returning `EFI_REQUEST_UNLOAD_IMAGE`
+  (=1) by design after installing its tables (`AcpiPlatform.c:962`). A few `XhcCheckUrbResult: STALL_ERROR` on control
+  transfers during HID setup (device-rejected class requests, recovered by endpoint reset). UsbBusDxe TPL lines are DEBUG
+  noise. `[LockPolicyInterfaceAtReadyToBoot] Unit test mode is enabled`: debug-build variable policy, note for release.
+- Session end: `Event checksum error` on one framebuffer event, then `OSError: [Errno 6] Device not configured` from
+  `hv_start`: the USB device vanished when the owner held power, which also explains the miniterm exit. Not a firmware fault.
+- Not done this run: the read-only shell commands (no input window). Optional re-run if we want `memmap` proof that the
+  carve-outs appear as Reserved in the final UEFI map.

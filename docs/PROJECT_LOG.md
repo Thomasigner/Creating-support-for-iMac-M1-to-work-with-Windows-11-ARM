@@ -371,3 +371,9 @@ Five parallel research agents launched:
   host's actual Python version.
 - Owner installed Python 3.15 on the MacBook Pro. Lead tested the Phase B bundle on Python 3.15.0a2 here: dry run OK,
   proxyclient/hv imports OK, scripts parse. Prerequisite relaxed to "3.10 or newer".
+- Phase B B2.2 on the MacBook Pro: `chainload.py` failed at "Copying stub..." with `/opt/homebrew/opt/llvm/bin/clang: No such file`.
+  Cause [V]: proxyclient `toolchain.py` uses Homebrew LLVM whenever `brew` is on PATH; `asm.py` needs clang + ld.lld +
+  llvm-objcopy + llvm-nm to assemble the chainload stub on the host. Apple CLT lacks ld.lld and llvm-objcopy. Why Phase A
+  worked is unresolved [I: Homebrew likely installed on the MacBook Pro since]. Fix: `brew install llvm lld` on the MacBook Pro.
+  The iMac was left in stage-1 proxy mode with chainload data partly copied into RAM (no jump), so it must be power-cycled
+  before retrying. Added prerequisite to PHASE_B_PROCEDURE.

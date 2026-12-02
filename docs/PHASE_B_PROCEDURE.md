@@ -313,6 +313,10 @@ identifiers: keep them private and run `scripts/privacy-scan.sh` before committi
 > (`str | os.PathLike[str]`, PEP 604). Phase A worked on 3.9 only because it did not import that module. Install a current Python from
 > python.org and create `proxyenv` with that version, e.g. `python3.15 -m venv proxyenv`.
 
+> **Prerequisite (added 2026-12-02):** `chainload.py` assembles a stub on the debug host and needs **clang, ld.lld,
+> llvm-objcopy and llvm-nm**. If Homebrew is installed, proxyclient uses Homebrew LLVM, so run `brew install llvm lld`.
+> Check with `ls $(brew --prefix llvm)/bin/clang $(brew --prefix llvm)/bin/llvm-objcopy $(brew --prefix lld)/bin/ld.lld`.
+
 ### B0.1: Host-only dry run (MacBook Pro), no iMac involvement
 
 ```sh

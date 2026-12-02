@@ -358,3 +358,7 @@ Five parallel research agents launched:
 - Agent-reported gates: 53/53 host tests; 138/138 Python tests; J313 dry-run 12/12 identical; `run_uefi.py --dry-run` 16/16
   identical for defaults; J313 release with pinned m1n1 tag byte-identical to M0; J457 RO and normal debug builds validated.
 - Not tested on hardware. Next: rebuild the MacBook Pro bundle, owner reviews PHASE_B_PROCEDURE, then B2 → B1.
+- Phase B MacBook Pro bundle `wom1-phaseB.zip` (18 MB, root `0c655ba3`): full root tooling minus Mu sources and J313
+  builds, incl. `dist/j457/debug-off-ro`. Smoke-tested in a clean venv with Homebrew hidden: `run_uefi.py --help` shows
+  `--target/--stop-before-start/--layout/--contract-output`, and the RO manifest validates "(NVMe read-only)". Not yet sent to
+  the MacBook Pro; Phase B awaits owner review of docs/PHASE_B_PROCEDURE.md.
